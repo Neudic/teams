@@ -2,8 +2,11 @@ package net.sabio.neudic_teams;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -46,8 +49,17 @@ public class TeamData extends SavedData {
     }
 
     public void create(String name, UUID player) {
-        teams.put(name.toLowerCase(Locale.ROOT), new Team(name, new HashSet<>(Set.of(player))));
+        teams.put(name.toLowerCase(Locale.ROOT), new Team(name, player, new LinkedHashSet<>(Set.of(player)), "", TextColor.fromRgb(0xFFFFFF)));
         setDirty();
+    }
+
+    public void setTag(Team team, String tag, TextColor color) {
+        teams.put(team.name().toLowerCase(Locale.ROOT), new Team(team.name(), team.owner(), team.members(), tag, color));
+        setDirty();
+    }
+
+    public static Optional<Component> tagOf(ServerPlayer player) {
+        return get(player.level().getServer()).teamOf(player.getUUID()).flatMap(Team::tagComponent);
     }
 
     public void join(Team team, UUID player) {
@@ -57,7 +69,12 @@ public class TeamData extends SavedData {
 
     public void leave(Team team, UUID player) {
         team.members().remove(player);
-        if (team.members().isEmpty()) teams.remove(team.name().toLowerCase(Locale.ROOT));
+        if (team.members().isEmpty()) {
+            teams.remove(team.name().toLowerCase(Locale.ROOT));
+        } else if (team.owner().equals(player)) {
+            UUID next = team.members().iterator().next();
+            teams.put(team.name().toLowerCase(Locale.ROOT), new Team(team.name(), next, team.members(), team.tag(), team.color()));
+        }
         setDirty();
     }
 }
