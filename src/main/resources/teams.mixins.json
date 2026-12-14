@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "net.sabio.neudic_teams.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["TeamCommandMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
