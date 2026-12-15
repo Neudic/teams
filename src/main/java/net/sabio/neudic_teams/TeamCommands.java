@@ -131,7 +131,8 @@ public final class TeamCommands {
 
     private static int join(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        UUID player = source.getPlayerOrException().getUUID();
+        ServerPlayer self = source.getPlayerOrException();
+        UUID player = self.getUUID();
         String name = StringArgumentType.getString(ctx, "name");
         TeamData data = TeamData.get(source.getServer());
 
@@ -145,12 +146,14 @@ public final class TeamCommands {
 
         data.join(team, player);
         refreshTabList(source.getServer());
+        notifyTeam(source.getServer(), team, player, membershipMessage(team, self, "joined"));
         return succeed(source, "Joined team " + team.name() + ".");
     }
 
     private static int leave(CommandContext<CommandSourceStack> ctx, ServerPlayer successor) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        UUID player = source.getPlayerOrException().getUUID();
+        ServerPlayer self = source.getPlayerOrException();
+        UUID player = self.getUUID();
         MinecraftServer server = source.getServer();
         TeamData data = TeamData.get(server);
 
@@ -176,6 +179,7 @@ public final class TeamCommands {
         boolean wasOwner = team.owner().equals(player);
         data.leave(team, player, successorId);
         refreshTabList(server);
+        notifyTeam(server, team, player, membershipMessage(team, self, "left"));
 
         if (wasOwner) {
             data.find(team.name()).ifPresent(left -> {
@@ -284,6 +288,24 @@ public final class TeamCommands {
 
         source.sendSuccess(() -> message, false);
         return 1;
+    }
+
+    private static void notifyTeam(MinecraftServer server, Team team, UUID except, Component message) {
+        for (UUID uuid : team.members()) {
+            if (uuid.equals(except)) continue;
+            ServerPlayer member = server.getPlayerList().getPlayer(uuid);
+            if (member != null) {
+                member.sendSystemMessage(message);
+            }
+        }
+    }
+
+    private static Component membershipMessage(Team team, ServerPlayer player, String action) {
+        return Component.empty()
+                .append(Component.literal(player.getName().getString())
+                        .withStyle(s -> s.withColor(team.color())))
+                .append(Component.literal(" " + action + " the team.")
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
     }
 
     private static int succeed(CommandSourceStack source, String message) {
