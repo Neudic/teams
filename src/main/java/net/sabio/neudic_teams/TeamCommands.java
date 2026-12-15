@@ -9,11 +9,14 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
@@ -23,12 +26,21 @@ public final class TeamCommands {
             "black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold",
             "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"
     );
+    private record Entry(String name, boolean online) {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("teams")
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .executes(TeamCommands::create)))
+                .then(Commands.literal("disband")
+                        .executes(TeamCommands::disband))
+                .then(Commands.literal("info")
+                        .executes(ctx -> info(ctx, null))
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        TeamData.get(ctx.getSource().getServer()).names(), builder))
+                                .executes(ctx -> info(ctx, StringArgumentType.getString(ctx, "name")))))
                 .then(Commands.literal("join")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
@@ -38,8 +50,6 @@ public final class TeamCommands {
                         .executes(ctx -> leave(ctx, null))
                         .then(Commands.argument("newOwner", EntityArgument.player())
                                 .executes(ctx -> leave(ctx, EntityArgument.getPlayer(ctx, "newOwner")))))
-                .then(Commands.literal("disband")
-                        .executes(TeamCommands::disband))
                 .then(Commands.literal("tag")
                         .then(Commands.literal("name")
                                 .then(Commands.argument("tag", StringArgumentType.word())
@@ -206,6 +216,74 @@ public final class TeamCommands {
             }
         }
         return succeed(source, "Disbanded team " + team.name() + ".");
+    }
+
+    private static Entry entry(MinecraftServer server, UUID uuid) {
+        return new Entry(nameOf(server, uuid), server.getPlayerList().getPlayer(uuid) != null);
+    }
+
+    private static MutableComponent entryLine(Entry e) {
+        MutableComponent line = Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA)));
+        line.append(Component.literal("⬤ ").withStyle(s -> s.withColor(e.online() ? TextColor.fromRgb(0x55FF55) : TextColor.fromRgb(0x555555))));
+        return line.append(Component.literal(e.name()).withStyle(s -> s.withColor(e.online() ? TextColor.fromRgb(0xFFFFFF) : TextColor.fromRgb(0xAAAAAA))));
+    }
+
+    private static String nameOf(MinecraftServer server, UUID uuid) {
+        ServerPlayer online = server.getPlayerList().getPlayer(uuid);
+        if (online != null) {
+            return online.getName().getString();
+        }
+        return server.services().nameToIdCache().get(uuid)
+                .map(NameAndId::name)
+                .orElse("Unknown");
+    }
+
+    private static int info(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        MinecraftServer server = source.getServer();
+        TeamData data = TeamData.get(server);
+
+        Team team;
+        if (name == null) {
+            team = data.teamOf(source.getPlayerOrException().getUUID()).orElse(null);
+            if (team == null) {
+                return fail(source, "You aren't currently on a team. Use /teams info <name> to look up an existing team.");
+            }
+        } else {
+            team = data.find(name).orElse(null);
+            if (team == null) {
+                return fail(source, "There's no team named " + name + ".");
+            }
+        }
+
+        Entry owner = entry(server, team.owner());
+        List<Entry> members = team.members().stream()
+                .filter(uuid -> !uuid.equals(team.owner()))
+                .map(uuid -> entry(server, uuid))
+                .sorted(Comparator.comparing(Entry::online).reversed()
+                        .thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        MutableComponent message = Component.empty().append(Component.literal("----- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+        team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
+        message.append(Component.literal("Team " + team.name())
+                    .withStyle(s -> s.withColor(team.color()).withBold(true)))
+                .append(Component.literal(" -----").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+
+        message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
+                .append(entryLine(owner))
+                .append("\n");
+
+        message.append(Component.literal("\nMembers [" + members.stream().filter(Entry::online).count() + "/" + members.size() + "]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)));
+        if (members.isEmpty()) {
+            message.append(Component.literal("\n- None").withStyle(s -> s.withColor(0xAAAAAA)));
+        }
+        for (Entry e : members) {
+            message.append(entryLine(e));
+        }
+
+        source.sendSuccess(() -> message, false);
+        return 1;
     }
 
     private static int succeed(CommandSourceStack source, String message) {
