@@ -67,14 +67,19 @@ public class TeamData extends SavedData {
         setDirty();
     }
 
-    public void leave(Team team, UUID player) {
+    public void leave(Team team, UUID player, UUID successor) {
         team.members().remove(player);
         if (team.members().isEmpty()) {
             teams.remove(team.name().toLowerCase(Locale.ROOT));
         } else if (team.owner().equals(player)) {
-            UUID next = team.members().iterator().next();
+            UUID next = successor != null ? successor : team.members().iterator().next();
             teams.put(team.name().toLowerCase(Locale.ROOT), new Team(team.name(), next, team.members(), team.tag(), team.color()));
         }
+        setDirty();
+    }
+
+    public void disband(Team team) {
+        teams.remove(team.name().toLowerCase(Locale.ROOT));
         setDirty();
     }
 }

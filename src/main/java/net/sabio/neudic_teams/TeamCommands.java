@@ -7,10 +7,12 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -33,7 +35,11 @@ public final class TeamCommands {
                                         TeamData.get(ctx.getSource().getServer()).names(), builder))
                                 .executes(TeamCommands::join)))
                 .then(Commands.literal("leave")
-                        .executes(TeamCommands::leave))
+                        .executes(ctx -> leave(ctx, null))
+                        .then(Commands.argument("newOwner", EntityArgument.player())
+                                .executes(ctx -> leave(ctx, EntityArgument.getPlayer(ctx, "newOwner")))))
+                .then(Commands.literal("disband")
+                        .executes(TeamCommands::disband))
                 .then(Commands.literal("tag")
                         .then(Commands.literal("name")
                                 .then(Commands.argument("tag", StringArgumentType.word())
@@ -132,19 +138,74 @@ public final class TeamCommands {
         return succeed(source, "Joined team " + team.name() + ".");
     }
 
-    private static int leave(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    private static int leave(CommandContext<CommandSourceStack> ctx, ServerPlayer successor) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
         UUID player = source.getPlayerOrException().getUUID();
-        TeamData data = TeamData.get(source.getServer());
+        MinecraftServer server = source.getServer();
+        TeamData data = TeamData.get(server);
 
         Team team = data.teamOf(player).orElse(null);
         if (team == null) {
             return fail(source, "You aren't on a team.");
         }
 
-        data.leave(team, player);
-        refreshTabList(source.getServer());
+        UUID successorId = null;
+        if (successor != null) {
+            if (!team.owner().equals(player)) {
+                return fail(source, "Only the team owner can choose a successor.");
+            }
+            if (successor.getUUID().equals(player)) {
+                return fail(source, "You can't pick yourself.");
+            }
+            if (!team.members().contains(successor.getUUID())) {
+                return fail(source, successor.getName().getString() + " isn't on your team.");
+            }
+            successorId = successor.getUUID();
+        }
+
+        boolean wasOwner = team.owner().equals(player);
+        data.leave(team, player, successorId);
+        refreshTabList(server);
+
+        if (wasOwner) {
+            data.find(team.name()).ifPresent(left -> {
+                ServerPlayer newOwner = server.getPlayerList().getPlayer(left.owner());
+                if (newOwner != null) {
+                    newOwner.sendSystemMessage(
+                            Component.literal("You are now the owner of team " + left.name() + ".")
+                    );
+                }
+            });
+        }
+
         return succeed(source, "Left team " + team.name() + ".");
+    }
+
+    private static int disband(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        UUID player = source.getPlayerOrException().getUUID();
+        MinecraftServer server = source.getServer();
+        TeamData data = TeamData.get(server);
+
+        Team team = data.teamOf(player).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+        if (!team.owner().equals(player)) {
+            return fail(source, "Only the team owner can disband the team.");
+        }
+
+        data.disband(team);
+        refreshTabList(server);
+
+        for (UUID uuid : team.members()) {
+            if (uuid.equals(player)) continue;
+            ServerPlayer member = server.getPlayerList().getPlayer(uuid);
+            if (member != null) {
+                member.sendSystemMessage(Component.literal("Team " + team.name() + " was disbanded."));
+            }
+        }
+        return succeed(source, "Disbanded team " + team.name() + ".");
     }
 
     private static int succeed(CommandSourceStack source, String message) {
