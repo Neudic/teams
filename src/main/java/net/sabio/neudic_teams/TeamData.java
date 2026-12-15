@@ -48,6 +48,12 @@ public class TeamData extends SavedData {
         return teams.values().stream().map(Team::name).toList();
     }
 
+    public List<Team> all(){
+        return teams.values().stream()
+                .sorted(Comparator.comparing(t -> t.name().toLowerCase(Locale.ROOT)))
+                .toList();
+    }
+
     public void create(String name, UUID player) {
         teams.put(name.toLowerCase(Locale.ROOT), new Team(name, player, new LinkedHashSet<>(Set.of(player)), "", TextColor.fromRgb(0xFFFFFF)));
         setDirty();

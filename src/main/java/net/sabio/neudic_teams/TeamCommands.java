@@ -50,6 +50,8 @@ public final class TeamCommands {
                         .executes(ctx -> leave(ctx, null))
                         .then(Commands.argument("newOwner", EntityArgument.player())
                                 .executes(ctx -> leave(ctx, EntityArgument.getPlayer(ctx, "newOwner")))))
+                .then(Commands.literal("list")
+                        .executes(TeamCommands::list))
                 .then(Commands.literal("tag")
                         .then(Commands.literal("name")
                                 .then(Commands.argument("tag", StringArgumentType.word())
@@ -306,6 +308,37 @@ public final class TeamCommands {
                         .withStyle(s -> s.withColor(team.color())))
                 .append(Component.literal(" " + action + " the team.")
                         .withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+    }
+
+    private static int list(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        MinecraftServer server = source.getServer();
+        List<Team> teams = TeamData.get(server).all();
+
+        if (teams.isEmpty()) {
+            return succeed(source, "There are no teams yet. Create one with /teams create.");
+        }
+
+        MutableComponent message = Component.empty()
+                .append(Component.literal("----- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))))
+                .append(Component.literal("Teams [" + teams.size() + "]")
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xFFAA00)).withBold(true)))
+                .append(Component.literal(" -----").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+
+        for (Team team : teams) {
+            long online = team.members().stream()
+                    .filter(uuid -> server.getPlayerList().getPlayer(uuid) != null)
+                    .count();
+            int total = team.members().size();
+
+            message.append(Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+            team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
+            message.append(Component.literal(team.name()).withStyle(s -> s.withColor(team.color())))
+                    .append(Component.literal(" - " + total + (total == 1 ? " member" : " members") + " (" + online + " online)"));
+        }
+
+        source.sendSuccess(() -> message, false);
+        return 1;
     }
 
     private static int succeed(CommandSourceStack source, String message) {
