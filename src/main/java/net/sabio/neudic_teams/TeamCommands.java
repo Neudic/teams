@@ -87,6 +87,7 @@ public final class TeamCommands {
     }
 
     private static void refreshTabList(MinecraftServer server) {
+        server.getPlayerList().getPlayers().forEach(TeamNametags::update);
         server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(
                 EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME),
                 server.getPlayerList().getPlayers()));

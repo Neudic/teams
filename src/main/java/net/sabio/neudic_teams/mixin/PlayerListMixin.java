@@ -28,7 +28,7 @@ public class PlayerListMixin {
     private ChatType.Bound teams$addTag(ChatType.Bound chatType, PlayerChatMessage message, ServerPlayer sender) {
         if (!chatType.chatType().is(ChatType.CHAT)) return chatType;
         return TeamData.tagOf(sender)
-                .map(tag -> ChatType.bind(TAGGED, sender).withTargetName(tag))
+                .map(tag -> ChatType.bind(TAGGED, sender.level().getServer().registryAccess(), sender.getName()).withTargetName(tag))
                 .orElse(chatType);
     }
 }

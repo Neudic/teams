@@ -2,6 +2,7 @@ package net.sabio.neudic_teams;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.Identifier;
 
 import org.slf4j.Logger;
@@ -17,7 +18,8 @@ public class NeudicTeams implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> TeamCommands.register(dispatcher));
+		CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> TeamCommands.register(dispatcher));
+		ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> TeamNametags.update(listener.getPlayer()));
 	}
 
 	public static Identifier id(String path) {
