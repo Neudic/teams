@@ -3,8 +3,10 @@ package net.sabio.neudic_teams;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -18,10 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 
-import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 public final class TeamCommands {
     private static final List<String> COLORS = List.of(
@@ -32,6 +31,7 @@ public final class TeamCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("teams")
+                .then(chatNode())
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .executes(TeamCommands::create)))
@@ -394,6 +394,32 @@ public final class TeamCommands {
 
         source.sendSuccess(() -> message, false);
         return 1;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> chatNode() {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("chat").executes(TeamCommands::chatStatus);
+        for (ChatMode mode : ChatMode.values()) {
+            node.then(Commands.literal(mode.name().toLowerCase(Locale.ROOT)).executes(ctx -> chat(ctx, mode)));
+        }
+        return node;
+    }
+
+    private static int chat(CommandContext<CommandSourceStack> ctx, ChatMode mode) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer self = source.getPlayerOrException();
+
+        if (mode == ChatMode.TEAM && TeamData.get(source.getServer()).teamOf(self.getUUID()).isEmpty()) {
+            return fail(source, "You're not on a team.");
+        }
+
+        TeamChat.set(self.getUUID(), mode);
+        return succeed(source, "Chat mode set to " + mode.label + " (" + mode.description + ").");
+    }
+
+    private static int chatStatus(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ChatMode mode = TeamChat.effective(source.getPlayerOrException());
+        return succeed(source, "Your chat mode is " + mode.label + " (" + mode.description + ").");
     }
 
     private static int succeed(CommandSourceStack source, String message) {
