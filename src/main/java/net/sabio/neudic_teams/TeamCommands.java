@@ -8,6 +8,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
@@ -98,7 +99,7 @@ public final class TeamCommands {
         refreshTabList(source.getServer());
 
         if (newTag != null) {
-            return succeed(source, "Team tag set to [" + tag + "].");
+            return succeed(source, Component.literal("Team tag set to [") + tag + "].");
         } else {
             return succeed(source, "Team tag color set to " + colorName + "." + (tag.isEmpty() ? " Set a tag name to apply it." : ""));
         }
@@ -270,11 +271,11 @@ public final class TeamCommands {
                         .thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
-        MutableComponent message = Component.empty().append(Component.literal("----- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+        MutableComponent message = Component.empty().append(Component.literal(">> ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
         team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
         message.append(Component.literal("Team " + team.name())
                     .withStyle(s -> s.withColor(team.color()).withBold(true)))
-                .append(Component.literal(" -----").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+                .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
 
         message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(entryLine(owner))
@@ -320,10 +321,10 @@ public final class TeamCommands {
         }
 
         MutableComponent message = Component.empty()
-                .append(Component.literal("----- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))))
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))))
                 .append(Component.literal("Teams [" + teams.size() + "]")
                         .withStyle(s -> s.withColor(TextColor.fromRgb(0xFFAA00)).withBold(true)))
-                .append(Component.literal(" -----").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+                .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
 
         for (Team team : teams) {
             long online = team.members().stream()
@@ -333,8 +334,10 @@ public final class TeamCommands {
 
             message.append(Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
             team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
-            message.append(Component.literal(team.name()).withStyle(s -> s.withColor(team.color())))
-                    .append(Component.literal(" - " + total + (total == 1 ? " member" : " members") + " (" + online + " online)"));
+            message.append(Component.literal(team.name())
+                            .withStyle(s -> s.withColor(team.color())
+                                    .withClickEvent(new ClickEvent.RunCommand("/teams info " + team.name()))))
+                    .append(Component.literal(" [" + online + "/" + total + "]"));
         }
 
         source.sendSuccess(() -> message, false);
