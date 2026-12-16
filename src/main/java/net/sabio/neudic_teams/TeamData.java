@@ -55,12 +55,17 @@ public class TeamData extends SavedData {
     }
 
     public void create(String name, UUID player) {
-        teams.put(name.toLowerCase(Locale.ROOT), new Team(name, player, new LinkedHashSet<>(Set.of(player)), "", TextColor.fromRgb(0xFFFFFF)));
+        teams.put(name.toLowerCase(Locale.ROOT), new Team(name, player, new LinkedHashSet<>(Set.of(player)), "", TextColor.fromRgb(0xFFFFFF), false));
         setDirty();
     }
 
     public void setTag(Team team, String tag, TextColor color) {
-        teams.put(team.name().toLowerCase(Locale.ROOT), new Team(team.name(), team.owner(), team.members(), tag, color));
+        teams.put(team.name().toLowerCase(Locale.ROOT), team.withTag(tag, color));
+        setDirty();
+    }
+
+    public void setFriendlyFire(Team team, boolean enabled) {
+        teams.put(team.name().toLowerCase(Locale.ROOT), team.withFriendlyFire(enabled));
         setDirty();
     }
 
@@ -79,7 +84,7 @@ public class TeamData extends SavedData {
             teams.remove(team.name().toLowerCase(Locale.ROOT));
         } else if (team.owner().equals(player)) {
             UUID next = successor != null ? successor : team.members().iterator().next();
-            teams.put(team.name().toLowerCase(Locale.ROOT), new Team(team.name(), next, team.members(), team.tag(), team.color()));
+            teams.put(team.name().toLowerCase(Locale.ROOT), team.withOwner(next));
         }
         setDirty();
     }

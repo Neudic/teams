@@ -1,6 +1,7 @@
 package net.sabio.neudic_teams;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -53,22 +54,27 @@ public final class TeamCommands {
                                 .executes(ctx -> leave(ctx, EntityArgument.getPlayer(ctx, "newOwner")))))
                 .then(Commands.literal("list")
                         .executes(TeamCommands::list))
-                .then(Commands.literal("tag")
-                        .then(Commands.literal("name")
+                .then(Commands.literal("settings")
+                        .executes(TeamCommands::settings)
+                        .then(Commands.literal("friendlyFire")
+                                .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                        .executes(ctx -> friendlyFire(ctx, BoolArgumentType.getBool(ctx, "enabled")))))
+                        .then(Commands.literal("tag")
+                                .then(Commands.literal("name")
+                                        .then(Commands.argument("tag", StringArgumentType.word())
+                                                .executes(ctx -> tag(ctx, StringArgumentType.getString(ctx, "tag"), null))))
+                                .then(Commands.literal("color")
+                                        .then(Commands.argument("color", StringArgumentType.greedyString())
+                                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(COLORS, builder))
+                                                .executes(ctx -> tag(ctx, null, StringArgumentType.getString(ctx, "color")))))
                                 .then(Commands.argument("tag", StringArgumentType.word())
-                                        .executes(ctx -> tag(ctx, StringArgumentType.getString(ctx, "tag"), null))))
-                        .then(Commands.literal("color")
-                                .then(Commands.argument("color", StringArgumentType.greedyString())
-                                        .suggests((_, builder) -> SharedSuggestionProvider.suggest(COLORS, builder))
-                                        .executes(ctx -> tag(ctx, null, StringArgumentType.getString(ctx, "color")))))
-                        .then(Commands.argument("tag", StringArgumentType.word())
-                                .executes(ctx -> tag(ctx, StringArgumentType.getString(ctx, "tag"), null))
-                                .then(Commands.argument("color", StringArgumentType.greedyString())
-                                        .suggests((_, builder) -> SharedSuggestionProvider.suggest(COLORS, builder))
-                                        .executes(ctx -> tag(ctx,
-                                                StringArgumentType.getString(ctx, "tag"),
-                                                StringArgumentType.getString(ctx, "color")))))));
-    }
+                                        .executes(ctx -> tag(ctx, StringArgumentType.getString(ctx, "tag"), null))
+                                        .then(Commands.argument("color", StringArgumentType.greedyString())
+                                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(COLORS, builder))
+                                                .executes(ctx -> tag(ctx,
+                                                        StringArgumentType.getString(ctx, "tag"),
+                                                        StringArgumentType.getString(ctx, "color"))))))));
+        }
 
     private static int tag(CommandContext<CommandSourceStack> ctx, String newTag, String colorName) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
@@ -339,6 +345,52 @@ public final class TeamCommands {
                                     .withClickEvent(new ClickEvent.RunCommand("/teams info " + team.name()))))
                     .append(Component.literal(" [" + online + "/" + total + "]"));
         }
+
+        source.sendSuccess(() -> message, false);
+        return 1;
+    }
+
+    public static int friendlyFire(CommandContext<CommandSourceStack> ctx, boolean enabled) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        UUID player = source.getPlayerOrException().getUUID();
+        MinecraftServer server = source.getServer();
+        TeamData data = TeamData.get(server);
+
+        Team team = data.teamOf(player).orElse(null);
+        if (team == null) {
+            return fail(source, "You're not on a team.");
+        }
+        if (!team.owner().equals(player)) {
+            return fail(source, "Only the team owner can change team settings.");
+        }
+        String state = enabled ? "enabled" : "disabled";
+        if (team.friendlyFire() == enabled) {
+            return fail(source, "Friendly fire is already " + state + ".");
+        }
+
+        data.setFriendlyFire(team, enabled);
+        notifyTeam(server, team, player, Component.literal("Friendly fire was " + state + " for your team.").withStyle(s -> s.withColor(0xAAAAAA)));
+        return succeed(source, "Friendly fire " + state + ".");
+    }
+
+    private static int settings(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        TeamData data = TeamData.get(source.getServer());
+
+        Team team = data.teamOf(source.getPlayerOrException().getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You're not on a team.");
+        }
+
+        MutableComponent message = Component.empty()
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("Team Settings").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
+                .append(Component.literal(" <<\n").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("Tag: ").withStyle(s -> s.withColor(0xFFAA00)))
+                .append(team.tagComponent().orElse(Component.literal("None").withStyle(s -> s.withColor(0xAAAAAA))))
+                .append(Component.literal("\nFriendly fire: ").withStyle(s -> s.withColor(0xFFAA00)))
+                .append(team.friendlyFire()
+                    ? Component.literal("Enabled").withStyle(s -> s.withColor(0x55FF55)) : Component.literal("Disabled").withStyle(s -> s.withColor(0xFF5555)));
 
         source.sendSuccess(() -> message, false);
         return 1;
