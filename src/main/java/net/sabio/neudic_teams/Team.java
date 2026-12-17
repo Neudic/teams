@@ -43,6 +43,11 @@ public record Team(String name, UUID owner, Set<UUID> members, String tag, TextC
         return 60 * level() * level();
     }
 
+    public static int xpForLevel(int level) {
+        long steps = (long) (level - 1) * (level - 1);
+        return (int) Math.min(Integer.MAX_VALUE, 60 * steps);
+    }
+
     public double levelProgress() {
         int start = 60 * (level() - 1) * (level() - 1);
         return (xp - start) / (double) (nextLevelXp() - start);

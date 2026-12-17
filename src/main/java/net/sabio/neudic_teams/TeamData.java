@@ -70,6 +70,11 @@ public class TeamData extends SavedData {
         setDirty();
     }
 
+    public void setXp(Team team, int xp) {
+        teams.put(team.name().toLowerCase(Locale.ROOT), team.withXp(xp));
+        setDirty();
+    }
+
     public static Optional<Component> tagOf(ServerPlayer player) {
         return get(player.level().getServer()).teamOf(player.getUUID()).flatMap(Team::tagComponent);
     }

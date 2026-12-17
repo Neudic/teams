@@ -2,6 +2,7 @@ package net.sabio.neudic_teams;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -32,6 +33,37 @@ public final class TeamCommands {
                 .then(Commands.literal("chat")
                         .then(Commands.argument("message", StringArgumentType.greedyString())
                                 .executes(TeamCommands::chat)))
+                .then(Commands.literal("admin")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(Commands.literal("xp")
+                                .then(Commands.literal("add")
+                                        .then(Commands.argument("team", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                        TeamData.get(ctx.getSource().getServer()).names(), builder))
+                                                .then(Commands.argument("amount", IntegerArgumentType.integer())
+                                                        .executes(ctx -> adminAdjust(ctx, false, false))
+                                                        .then(Commands.literal("points")
+                                                                .executes(ctx -> adminAdjust(ctx, false, false)))
+                                                        .then(Commands.literal("levels")
+                                                                .executes(ctx -> adminAdjust(ctx, false, true))))))
+                                .then(Commands.literal("set")
+                                        .then(Commands.argument("team", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                        TeamData.get(ctx.getSource().getServer()).names(), builder))
+                                                .then(Commands.argument("amount", IntegerArgumentType.integer())
+                                                        .executes(ctx -> adminAdjust(ctx, true, false))
+                                                        .then(Commands.literal("points")
+                                                                .executes(ctx -> adminAdjust(ctx, true, false)))
+                                                        .then(Commands.literal("levels")
+                                                                .executes(ctx -> adminAdjust(ctx, true, true))))))
+                                .then(Commands.literal("query")
+                                        .then(Commands.argument("team", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                        TeamData.get(ctx.getSource().getServer()).names(), builder))
+                                                .then(Commands.literal("points")
+                                                        .executes(ctx -> adminQuery(ctx, false)))
+                                                .then(Commands.literal("levels")
+                                                        .executes(ctx -> adminQuery(ctx, true)))))))
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .executes(TeamCommands::create)))
@@ -444,6 +476,46 @@ public final class TeamCommands {
                 .append(Component.literal("-".repeat(320 / 6)).withStyle(s -> s.withColor(0x555555)))
                 .append("\n")
                 .append(body);
+    }
+
+    private static int adminAdjust(CommandContext<CommandSourceStack> ctx, boolean set, boolean levels) {
+        CommandSourceStack source = ctx.getSource();
+        TeamData data = TeamData.get(source.getServer());
+        String name = StringArgumentType.getString(ctx, "team");
+        int amount = IntegerArgumentType.getInteger(ctx, "amount");
+
+        Team team = data.find(name).orElse(null);
+        if (team == null) {
+            return fail(source, "There's no team named " + name + ".");
+        }
+        if (set && amount < 0) {
+            return fail(source, "You can't set a negative amount.");
+        }
+
+        int newXp;
+        if (levels) {
+            int level = set ? amount : team.level() + amount;
+            newXp = Team.xpForLevel(Math.max(level, 1));
+        } else {
+            newXp = set ? amount : Math.clamp((long) team.xp() + amount, 0, Integer.MAX_VALUE);
+        }
+        data.setXp(team, newXp);
+
+        Team updated = data.find(name).orElseThrow();
+        return succeed(source, updated.name() + " is now level " + updated.level() + " with " + updated.xp() + " XP.");
+    }
+
+    private static int adminQuery(CommandContext<CommandSourceStack> ctx, boolean levels) {
+        CommandSourceStack source = ctx.getSource();
+        String name = StringArgumentType.getString(ctx, "team");
+        Team team = TeamData.get(source.getServer()).find(name).orElse(null);
+        if (team == null) {
+            return fail(source, "There's no team named " + name + ".");
+        }
+
+        int value = levels ? team.level() : team.xp();
+        succeed(source, team.name() + " has " + value + (levels ? " levels." : " XP."));
+        return value;
     }
 
     private static int succeed(CommandSourceStack source, String message) {
