@@ -3,10 +3,8 @@ package net.sabio.neudic_teams;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -31,7 +29,9 @@ public final class TeamCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("teams")
-                .then(chatNode())
+                .then(Commands.literal("chat")
+                        .then(Commands.argument("message", StringArgumentType.greedyString())
+                                .executes(TeamCommands::chat)))
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .executes(TeamCommands::create)))
@@ -105,7 +105,7 @@ public final class TeamCommands {
         refreshTabList(source.getServer());
 
         if (newTag != null) {
-            return succeed(source, Component.literal("Team tag set to [") + tag + "].");
+            return succeed(source, "Team tag set to [" + tag + "].");
         } else {
             return succeed(source, "Team tag color set to " + colorName + "." + (tag.isEmpty() ? " Set a tag name to apply it." : ""));
         }
@@ -153,7 +153,7 @@ public final class TeamCommands {
             return fail(source, "The team " + name + " does not exist.");
         }
 
-        data.join(team, player);
+        data.join(team, player);;
         refreshTabList(source.getServer());
         notifyTeam(source.getServer(), team, player, membershipMessage(team, self, "joined"));
         return succeed(source, "Joined team " + team.name() + ".");
@@ -396,30 +396,16 @@ public final class TeamCommands {
         return 1;
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> chatNode() {
-        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("chat").executes(TeamCommands::chatStatus);
-        for (ChatMode mode : ChatMode.values()) {
-            node.then(Commands.literal(mode.name().toLowerCase(Locale.ROOT)).executes(ctx -> chat(ctx, mode)));
-        }
-        return node;
-    }
-
-    private static int chat(CommandContext<CommandSourceStack> ctx, ChatMode mode) throws CommandSyntaxException {
+    private static int chat(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
         ServerPlayer self = source.getPlayerOrException();
 
-        if (mode == ChatMode.TEAM && TeamData.get(source.getServer()).teamOf(self.getUUID()).isEmpty()) {
+        if (TeamData.get(source.getServer()).teamOf(self.getUUID()).isEmpty()) {
             return fail(source, "You're not on a team.");
         }
 
-        TeamChat.set(self.getUUID(), mode);
-        return succeed(source, "Chat mode set to " + mode.label + " (" + mode.description + ").");
-    }
-
-    private static int chatStatus(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        ChatMode mode = TeamChat.effective(source.getPlayerOrException());
-        return succeed(source, "Your chat mode is " + mode.label + " (" + mode.description + ").");
+        TeamChat.sendToTeam(self, StringArgumentType.getString(ctx, "message"));
+        return 1;
     }
 
     private static int succeed(CommandSourceStack source, String message) {
