@@ -3,6 +3,7 @@ package net.sabio.neudic_teams;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -95,12 +96,20 @@ public class TeamData extends SavedData {
     }
 
     public void awardPlaytime(MinecraftServer server) {
+        MutableComponent gain = Component.empty()
+                .append(Component.literal("+1 Team XP ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("(playtime)").withStyle(s -> s.withColor(0xAAAAAA).withItalic(true)));
+
         for (Team team : List.copyOf(teams.values())) {
-            long online = team.members().stream()
-                    .filter(uuid -> server.getPlayerList().getPlayer(uuid) != null)
-                    .count();
+            int online = 0;
+            for (UUID uuid : team.members()) {
+                ServerPlayer member = server.getPlayerList().getPlayer(uuid);
+                if (member == null) continue;
+                member.sendSystemMessage(gain);
+                online++;
+            }
             if (online == 0) continue;
-            teams.put(team.name().toLowerCase(Locale.ROOT), team.withXp(team.xp() + (int) online));
+            teams.put(team.name().toLowerCase(Locale.ROOT), team.withXp(team.xp() + online));
         }
         setDirty();
     }
