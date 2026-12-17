@@ -277,15 +277,16 @@ public final class TeamCommands {
                         .thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
-        MutableComponent message = Component.empty().append(Component.literal(">> ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
-        team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
-        message.append(Component.literal("Team " + team.name())
+        MutableComponent header = Component.empty().append(Component.literal(">>  ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+        team.tagComponent().ifPresent(tag -> header.append(tag).append(" "));
+        header.append(Component.literal("Team " + team.name())
                     .withStyle(s -> s.withColor(team.color()).withBold(true)))
-                .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+                .append(Component.literal("  <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+        MutableComponent message = Component.empty().append(centered(header, ("Team " + team.name()).length()));
 
-        message.append(Component.literal("\nLevel " + team.level() + " (" + team.xp() + "/" + team.nextLevelXp() + " XP)")
+        message.append(Component.literal("\n\nLevel " + team.level() + " (" + team.xp() + "/" + team.nextLevelXp() + " XP)")
                 .withStyle(s -> s.withColor(0xAAAAAA)))
-                .append("\n").append(xpBar(team));
+                .append("\n").append(xpBar(team)).append("\n");
 
         message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(entryLine(owner))
@@ -309,6 +310,25 @@ public final class TeamCommands {
                 .append(Component.literal("#".repeat(filled)).withStyle(s -> s.withColor(0x55FF55)))
                 .append(Component.literal("-".repeat(20 - filled)).withStyle(s -> s.withColor(0x555555)))
                 .append(Component.literal("] " + (int) (team.levelProgress() * 100) + "%").withStyle(s -> s.withColor(0xAAAAAA)));
+    }
+
+    private static int pxWidth(String text) {
+        int width = 0;
+        for (char c : text.toCharArray()) {
+            width += switch (c) {
+                case 'i', '!', '.', ',', ':', ';', '|' -> 2;
+                case '\'', 'l' -> 3;
+                case ' ', 'I', 't', '[', ']', '(', ')', '*' -> 4;
+                case 'f', 'k', '<', '>' -> 5;
+                default -> 6;
+            };
+        }
+        return width;
+    }
+
+    private static Component centered(Component line, int boldChars) {
+        int pad = (320 - pxWidth(line.getString()) - boldChars) / 2 / 4;
+        return Component.literal(" ".repeat(Math.max(pad, 0))).append(line);
     }
 
     private static void notifyTeam(MinecraftServer server, Team team, UUID except, Component message) {
