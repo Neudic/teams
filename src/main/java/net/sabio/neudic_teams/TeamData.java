@@ -55,7 +55,7 @@ public class TeamData extends SavedData {
     }
 
     public void create(String name, UUID player) {
-        teams.put(name.toLowerCase(Locale.ROOT), new Team(name, player, new LinkedHashSet<>(Set.of(player)), "", TextColor.fromRgb(0xFFFFFF), false));
+        teams.put(name.toLowerCase(Locale.ROOT), new Team(name, player, new LinkedHashSet<>(Set.of(player)), "", TextColor.fromRgb(0xFFFFFF), false, 0));
         setDirty();
     }
 
@@ -91,6 +91,17 @@ public class TeamData extends SavedData {
 
     public void disband(Team team) {
         teams.remove(team.name().toLowerCase(Locale.ROOT));
+        setDirty();
+    }
+
+    public void awardPlaytime(MinecraftServer server) {
+        for (Team team : List.copyOf(teams.values())) {
+            long online = team.members().stream()
+                    .filter(uuid -> server.getPlayerList().getPlayer(uuid) != null)
+                    .count();
+            if (online == 0) continue;
+            teams.put(team.name().toLowerCase(Locale.ROOT), team.withXp(team.xp() + (int) online));
+        }
         setDirty();
     }
 }

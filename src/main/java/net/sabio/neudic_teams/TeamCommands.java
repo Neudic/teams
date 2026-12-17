@@ -153,7 +153,7 @@ public final class TeamCommands {
             return fail(source, "The team " + name + " does not exist.");
         }
 
-        data.join(team, player);;
+        data.join(team, player);
         refreshTabList(source.getServer());
         notifyTeam(source.getServer(), team, player, membershipMessage(team, self, "joined"));
         return succeed(source, "Joined team " + team.name() + ".");
@@ -282,6 +282,8 @@ public final class TeamCommands {
         message.append(Component.literal("Team " + team.name())
                     .withStyle(s -> s.withColor(team.color()).withBold(true)))
                 .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+
+        message.append(Component.literal("\nLevel " + team.level() + " (" + team.xp() + "/" + team.nextLevelXp() + " XP)").withStyle(s -> s.withColor(0xAAAAAA)));
 
         message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(entryLine(owner))

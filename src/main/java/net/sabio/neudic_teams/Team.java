@@ -8,26 +8,39 @@ import net.minecraft.network.chat.TextColor;
 
 import java.util.*;
 
-public record Team(String name, UUID owner, Set<UUID> members, String tag, TextColor color, boolean friendlyFire) {
+public record Team(String name, UUID owner, Set<UUID> members, String tag, TextColor color, boolean friendlyFire, int xp) {
     public static final Codec<Team> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("name").forGetter(Team::name),
             UUIDUtil.STRING_CODEC.optionalFieldOf("owner").forGetter(t -> Optional.of(t.owner())),
             UUIDUtil.STRING_CODEC.listOf().fieldOf("members").forGetter(t -> List.copyOf(t.members())),
             Codec.STRING.optionalFieldOf("tag", "").forGetter(Team::tag),
             TextColor.CODEC.optionalFieldOf("color", TextColor.fromRgb(0xFFFFFF)).forGetter(Team::color),
-            Codec.BOOL.optionalFieldOf("friendly_fire", false).forGetter(Team::friendlyFire)
-    ).apply(i, (name, owner, members, tag, color, friendlyFire) -> new Team(name, owner.orElseGet(members::getFirst), new HashSet<>(members), tag, color, friendlyFire)));
+            Codec.BOOL.optionalFieldOf("friendly_fire", false).forGetter(Team::friendlyFire),
+            Codec.INT.optionalFieldOf("xp", 0).forGetter(Team::xp)
+    ).apply(i, (name, owner, members, tag, color, friendlyFire, xp) -> new Team(name, owner.orElseGet(members::getFirst), new HashSet<>(members), tag, color, friendlyFire, xp)));
 
     public Team withTag(String tag, TextColor color) {
-        return new Team(name, owner, members, tag, color, friendlyFire);
+        return new Team(name, owner, members, tag, color, friendlyFire, xp);
     }
     
     public Team withOwner(UUID owner) {
-        return new Team(name, owner, members, tag, color, friendlyFire);
+        return new Team(name, owner, members, tag, color, friendlyFire, xp);
     }
 
     public Team withFriendlyFire(boolean friendlyFire) {
-        return new Team(name, owner, members, tag, color, friendlyFire);
+        return new Team(name, owner, members, tag, color, friendlyFire, xp);
+    }
+
+    public Team withXp(int xp) {
+        return new Team(name, owner, members, tag, color, friendlyFire, xp);
+    }
+
+    public int level() {
+        return 1 + (int) Math.sqrt(xp / (double) 60);
+    }
+
+    public int nextLevelXp() {
+        return 60 * level() * level();
     }
 
     public Optional<Component> tagComponent() {
