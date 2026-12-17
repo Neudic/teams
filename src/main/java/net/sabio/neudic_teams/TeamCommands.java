@@ -194,9 +194,7 @@ public final class TeamCommands {
             data.find(team.name()).ifPresent(left -> {
                 ServerPlayer newOwner = server.getPlayerList().getPlayer(left.owner());
                 if (newOwner != null) {
-                    newOwner.sendSystemMessage(
-                            Component.literal("You are now the owner of team " + left.name() + ".")
-                    );
+                    newOwner.sendSystemMessage(framed(Component.literal("You are now the owner of team " + left.name() + ".")));
                 }
             });
         }
@@ -225,7 +223,7 @@ public final class TeamCommands {
             if (uuid.equals(player)) continue;
             ServerPlayer member = server.getPlayerList().getPlayer(uuid);
             if (member != null) {
-                member.sendSystemMessage(Component.literal("Team " + team.name() + " was disbanded."));
+                member.sendSystemMessage(framed(Component.literal("Team " + team.name() + " was disbanded.")));
             }
         }
         return succeed(source, "Disbanded team " + team.name() + ".");
@@ -300,7 +298,7 @@ public final class TeamCommands {
             message.append(entryLine(e));
         }
 
-        source.sendSuccess(() -> message, false);
+        source.sendSuccess(() -> framed(message), false);
         return 1;
     }
 
@@ -336,7 +334,7 @@ public final class TeamCommands {
             if (uuid.equals(except)) continue;
             ServerPlayer member = server.getPlayerList().getPlayer(uuid);
             if (member != null) {
-                member.sendSystemMessage(message);
+                member.sendSystemMessage(framed(message));
             }
         }
     }
@@ -378,7 +376,7 @@ public final class TeamCommands {
                     .append(Component.literal(" [" + online + "/" + total + "]"));
         }
 
-        source.sendSuccess(() -> message, false);
+        source.sendSuccess(() -> framed(message), false);
         return 1;
     }
 
@@ -424,7 +422,7 @@ public final class TeamCommands {
                 .append(team.friendlyFire()
                     ? Component.literal("Enabled").withStyle(s -> s.withColor(0x55FF55)) : Component.literal("Disabled").withStyle(s -> s.withColor(0xFF5555)));
 
-        source.sendSuccess(() -> message, false);
+        source.sendSuccess(() -> framed(message), false);
         return 1;
     }
 
@@ -440,13 +438,20 @@ public final class TeamCommands {
         return 1;
     }
 
+    private static Component framed(Component body) {
+        return Component.empty()
+                .append(Component.literal("-".repeat(320 / 6)).withStyle(s -> s.withColor(0x555555)))
+                .append("\n")
+                .append(body);
+    }
+
     private static int succeed(CommandSourceStack source, String message) {
-        source.sendSuccess(() -> Component.literal(message), false);
+        source.sendSuccess(() -> framed(Component.literal(message)), false);
         return 1;
     }
 
     private static int fail(CommandSourceStack source, String message) {
-        source.sendFailure(Component.literal(message));
+        source.sendFailure(framed(Component.literal(message)));
         return 0;
     }
 }
