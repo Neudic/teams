@@ -43,6 +43,11 @@ public record Team(String name, UUID owner, Set<UUID> members, String tag, TextC
         return 60 * level() * level();
     }
 
+    public double levelProgress() {
+        int start = 60 * (level() - 1) * (level() - 1);
+        return (xp - start) / (double) (nextLevelXp() - start);
+    }
+
     public Optional<Component> tagComponent() {
         if (tag.isEmpty()) return Optional.empty();
         return Optional.of(Component.literal("[" + tag + "]").withStyle(style -> style.withColor(color)));

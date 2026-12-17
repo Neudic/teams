@@ -283,7 +283,9 @@ public final class TeamCommands {
                     .withStyle(s -> s.withColor(team.color()).withBold(true)))
                 .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
 
-        message.append(Component.literal("\nLevel " + team.level() + " (" + team.xp() + "/" + team.nextLevelXp() + " XP)").withStyle(s -> s.withColor(0xAAAAAA)));
+        message.append(Component.literal("\nLevel " + team.level() + " (" + team.xp() + "/" + team.nextLevelXp() + " XP)")
+                .withStyle(s -> s.withColor(0xAAAAAA)))
+                .append("\n").append(xpBar(team));
 
         message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(entryLine(owner))
@@ -299,6 +301,14 @@ public final class TeamCommands {
 
         source.sendSuccess(() -> message, false);
         return 1;
+    }
+
+    private static Component xpBar(Team team) {
+        int filled = (int) Math.round(team.levelProgress() * 20);
+        return Component.literal("[").withStyle(s -> s.withColor(0xAAAAAA))
+                .append(Component.literal("#".repeat(filled)).withStyle(s -> s.withColor(0x55FF55)))
+                .append(Component.literal("-".repeat(20 - filled)).withStyle(s -> s.withColor(0x555555)))
+                .append(Component.literal("] " + (int) (team.levelProgress() * 100) + "%").withStyle(s -> s.withColor(0xAAAAAA)));
     }
 
     private static void notifyTeam(MinecraftServer server, Team team, UUID except, Component message) {
