@@ -373,7 +373,8 @@ public final class TeamCommands {
             message.append(Component.literal(team.name())
                             .withStyle(s -> s.withColor(team.color())
                                     .withClickEvent(new ClickEvent.RunCommand("/teams info " + team.name()))))
-                    .append(Component.literal(" [" + online + "/" + total + "]"));
+                    .append(Component.literal(" [" + online + "/" + total + "]"))
+                    .append(Component.literal(" Lv " + team.level() + " (" + team.xp() + " XP)").withStyle(s -> s.withColor(0xAAAAAA)));
         }
 
         source.sendSuccess(() -> framed(message), false);
