@@ -1,4 +1,4 @@
-# Neudic Teams
+# Neudic: Teams
 
 ## About
 
@@ -10,9 +10,6 @@ This is built using Fabric, without using any client-exclusive features to ensur
 
 ## How to run
 
-- Minecraft 26.2
-- Fabric Mod Loader
-- Fabric API
-- A server (Optional)
+To run Neudic: Teams, you need to own a copy of Minecraft (specifically the 26.2 version) and install the Fabric Mod Loader on it. Then, you need to install the mod "Fabric API", as it is a dependency. A server is optional to test this mod.
 
-You can use a singleplayer world instead of a server, but this is a Teams mod, so you probably need a server to test out all the features!
+P.S. You can use a singleplayer world instead of a server, but this is a Teams mod, so you probably need a server to test out all the features!
