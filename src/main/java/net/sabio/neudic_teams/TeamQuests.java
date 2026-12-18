@@ -64,7 +64,7 @@ public final class TeamQuests {
         QuestTemplate next = QuestPool.roll(template.category(), template.id(), TeamScaling.tierBump(updated));
         TeamQuestData.ActiveQuest fresh = TeamQuestData.ActiveQuest.fresh(next, updated);
         store.set(team.name(), slot, fresh);
-        broadcast(server, updated, completeMessage(template, done.targetFor(template), reward, next, fresh.targetFor(next)));
+        broadcast(server, updated, completeMessage(template, done.targetFor(template), reward, next, fresh.targetFor(next), updated));
     }
 
     private static void broadcast(MinecraftServer server, Team team, Component message) {
@@ -88,12 +88,14 @@ public final class TeamQuests {
                 .append(Component.literal(" " + t.describe(target) + " (" + progress + "/" + target + ")").withStyle(s -> s.withColor(0xAAAAAA)));
     }
 
-    private static Component completeMessage(QuestTemplate done, int doneTarget, int reward, QuestTemplate next, int nextTarget) {
+    private static Component completeMessage(QuestTemplate done, int doneTarget, int reward, QuestTemplate next, int nextTarget, Team team) {
         return Component.empty()
                 .append(Component.literal("Quest complete! ").withStyle(s -> s.withColor(0x55FF55).withBold(true)))
-                .append(tag(done.difficulty()))
-                .append(Component.literal(" " + done.describe(doneTarget) + " ").withStyle(s -> s.withColor(0xAAAAAA)))
                 .append(Component.literal("+" + reward + " XP").withStyle(s -> s.withColor(0xFFAA00)))
+                .append("\n").append(tag(done.difficulty()))
+                .append(Component.literal(" " + done.describe(doneTarget)).withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("\n" + team.levelLabel()).withStyle(s -> s.withColor(0xAAAAAA)))
+                .append("\n").append(TeamCommands.xpBar(team))
                 .append(Component.literal("\nNew quest: ").withStyle(s -> s.withColor(0xAAAAAA)))
                 .append(tag(next.difficulty()))
                 .append(Component.literal(" " + next.describe(nextTarget)).withStyle(s -> s.withColor(0xFFFFFF)));
@@ -110,10 +112,11 @@ public final class TeamQuests {
         for (TeamQuestData.ActiveQuest quest : TeamQuestData.get(server).activeFor(team)) {
             QuestTemplate t = QuestPool.byId(quest.id());
             int target = quest.targetFor(t);
-            message.append(Component.literal("\n- ").withStyle(s -> s.withColor(0xAAAAAA)))
-                    .append(tag(t.difficulty()))
-                    .append(Component.literal(" " + t.describe(target) + " ").withStyle(s -> s.withColor(0xFFFFFF)))
-                    .append(Component.literal(quest.progress() + "/" + target).withStyle(s -> s.withColor(0x55FF55)))
+            message.append("\n").append(tag(t.difficulty()))
+                    .append(Component.literal(" " + t.describe(target)).withStyle(s -> s.withColor(0xFFFFFF)))
+                    .append("\n  ")
+                    .append(ProgressBar.render((double) quest.progress() / target, 12))
+                    .append(Component.literal(" " + quest.progress() + "/" + target).withStyle(s -> s.withColor(0x55FF55)))
                     .append(Component.literal(" (+" + quest.rewardFor(t) + " XP)").withStyle(s -> s.withColor(0xFFAA00)));
         }
         return message;
