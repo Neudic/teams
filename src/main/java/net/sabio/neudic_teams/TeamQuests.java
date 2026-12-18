@@ -34,34 +34,37 @@ public final class TeamQuests {
         if (team == null) return;
 
         TeamQuestData store = TeamQuestData.get(server);
-        List<TeamQuestData.ActiveQuest> active = store.activeFor(team.name());
+        List<TeamQuestData.ActiveQuest> active = store.activeFor(team);
         for (int slot = 0; slot < active.size(); slot++) {
             TeamQuestData.ActiveQuest quest = active.get(slot);
             QuestTemplate template = QuestPool.byId(quest.id());
             if (template == null || !matches.test(template)) continue;
 
+            int target = quest.targetFor(template);
             int progress = quest.progress() + 1;
-            if (progress >= template.target()) {
-                finish(server, team, store, slot, template);
+            if (progress >= target) {
+                finish(server, team, store, slot, quest, template);
                 continue;
             }
             boolean half = quest.halfDone();
             if (!half && progress * 2 >= template.target()) {
                 half = true;
-                broadcast(server, team, halfwayMessage(template, progress));
+                broadcast(server, team, halfwayMessage(template, progress, target));
             }
-            store.set(team.name(), slot, new TeamQuestData.ActiveQuest(quest.id(), progress, half));
+            store.set(team.name(), slot, quest.withProgress(progress, half));
         }
     }
 
-    private static void finish(MinecraftServer server, Team team, TeamQuestData store, int slot, QuestTemplate done) {
+    private static void finish(MinecraftServer server, Team team, TeamQuestData store, int slot, TeamQuestData.ActiveQuest done, QuestTemplate template) {
         TeamData data = TeamData.get(server);
-        int reward = done.reward();
+        int reward = done.rewardFor(template);
         data.find(team.name()).ifPresent(t -> data.setXp(t, Math.clamp((long) t.xp() + reward, 0, Integer.MAX_VALUE)));
 
-        QuestTemplate next = QuestPool.roll(done.category(), done.id());
-        store.set(team.name(), slot, TeamQuestData.ActiveQuest.fresh(next));
-        broadcast(server, team, completeMessage(done, next));
+        Team updated = data.find(team.name()).orElse(team);
+        QuestTemplate next = QuestPool.roll(template.category(), template.id(), TeamScaling.tierBump(updated));
+        TeamQuestData.ActiveQuest fresh = TeamQuestData.ActiveQuest.fresh(next, updated);
+        store.set(team.name(), slot, fresh);
+        broadcast(server, updated, completeMessage(template, done.targetFor(template), reward, next, fresh.targetFor(next)));
     }
 
     private static void broadcast(MinecraftServer server, Team team, Component message) {
@@ -78,22 +81,22 @@ public final class TeamQuests {
         return Component.literal("[" + d.label + "]").withStyle(s -> s.withColor(d.color));
     }
 
-    private static Component halfwayMessage(QuestTemplate t, int progress) {
+    private static Component halfwayMessage(QuestTemplate t, int progress, int target) {
         return Component.empty()
                 .append(Component.literal("Quest halfway! ").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(tag(t.difficulty()))
-                .append(Component.literal(" " + t.text() + " (" + progress + "/" + t.target() + ")").withStyle(s -> s.withColor(0xAAAAAA)));
+                .append(Component.literal(" " + t.describe(target) + " (" + progress + "/" + target + ")").withStyle(s -> s.withColor(0xAAAAAA)));
     }
 
-    private static Component completeMessage(QuestTemplate done, QuestTemplate next) {
+    private static Component completeMessage(QuestTemplate done, int doneTarget, int reward, QuestTemplate next, int nextTarget) {
         return Component.empty()
                 .append(Component.literal("Quest complete! ").withStyle(s -> s.withColor(0x55FF55).withBold(true)))
                 .append(tag(done.difficulty()))
-                .append(Component.literal(" " + done.text() + " ").withStyle(s -> s.withColor(0xAAAAAA)))
-                .append(Component.literal("+" + done.reward() + " XP").withStyle(s -> s.withColor(0xFFAA00)))
+                .append(Component.literal(" " + done.describe(doneTarget) + " ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("+" + reward + " XP").withStyle(s -> s.withColor(0xFFAA00)))
                 .append(Component.literal("\nNew quest: ").withStyle(s -> s.withColor(0xAAAAAA)))
                 .append(tag(next.difficulty()))
-                .append(Component.literal(" " + next.text()).withStyle(s -> s.withColor(0xFFFFFF)));
+                .append(Component.literal(" " + next.describe(nextTarget)).withStyle(s -> s.withColor(0xFFFFFF)));
     }
 
     public static Component summary(MinecraftServer server, Team team) {
@@ -104,13 +107,14 @@ public final class TeamQuests {
 
         MutableComponent message = Component.empty().append(centered(header, 11));
 
-        for (TeamQuestData.ActiveQuest quest : TeamQuestData.get(server).activeFor(team.name())) {
+        for (TeamQuestData.ActiveQuest quest : TeamQuestData.get(server).activeFor(team)) {
             QuestTemplate t = QuestPool.byId(quest.id());
+            int target = quest.targetFor(t);
             message.append(Component.literal("\n- ").withStyle(s -> s.withColor(0xAAAAAA)))
                     .append(tag(t.difficulty()))
-                    .append(Component.literal(" " + t.text() + " ").withStyle(s -> s.withColor(0xFFFFFF)))
-                    .append(Component.literal(quest.progress() + "/" + t.target()).withStyle(s -> s.withColor(0x55FF55)))
-                    .append(Component.literal(" (+" + t.reward() + " XP)").withStyle(s -> s.withColor(0xFFAA00)));
+                    .append(Component.literal(" " + t.describe(target) + " ").withStyle(s -> s.withColor(0xFFFFFF)))
+                    .append(Component.literal(quest.progress() + "/" + target).withStyle(s -> s.withColor(0x55FF55)))
+                    .append(Component.literal(" (+" + quest.rewardFor(t) + " XP)").withStyle(s -> s.withColor(0xFFAA00)));
         }
         return message;
     }
