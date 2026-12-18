@@ -53,6 +53,10 @@ public record Team(String name, UUID owner, Set<UUID> members, String tag, TextC
         return (xp - start) / (double) (nextLevelXp() - start);
     }
 
+    public String levelLabel() {
+        return "Level " + level() + " (" + xp + "/" + nextLevelXp() + " XP)";
+    }
+
     public Optional<Component> tagComponent() {
         if (tag.isEmpty()) return Optional.empty();
         return Optional.of(Component.literal("[" + tag + "]").withStyle(style -> style.withColor(color)));
