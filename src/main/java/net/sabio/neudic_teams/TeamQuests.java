@@ -47,7 +47,7 @@ public final class TeamQuests {
                 continue;
             }
             boolean half = quest.halfDone();
-            if (!half && progress * 2 >= template.target()) {
+            if (!half && progress * 2 >= target) {
                 half = true;
                 broadcast(server, team, halfwayMessage(template, progress, target));
             }
