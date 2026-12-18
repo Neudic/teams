@@ -86,6 +86,8 @@ public final class TeamCommands {
                                 .executes(ctx -> leave(ctx, EntityArgument.getPlayer(ctx, "newOwner")))))
                 .then(Commands.literal("list")
                         .executes(TeamCommands::list))
+                .then(Commands.literal("quests")
+                        .executes(TeamCommands::quests))
                 .then(Commands.literal("settings")
                         .executes(TeamCommands::settings)
                         .then(Commands.literal("friendlyFire")
@@ -357,7 +359,7 @@ public final class TeamCommands {
         return width;
     }
 
-    private static Component centered(Component line, int boldChars) {
+    public static Component centered(Component line, int boldChars) {
         int pad = (320 - pxWidth(line.getString()) - boldChars) / 2 / 4;
         return Component.literal(" ".repeat(Math.max(pad, 0))).append(line);
     }
@@ -517,6 +519,19 @@ public final class TeamCommands {
         int value = levels ? team.level() : team.xp();
         succeed(source, team.name() + " has " + value + (levels ? " levels." : " XP."));
         return value;
+    }
+
+    private static int quests(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        MinecraftServer server = source.getServer();
+
+        Team team = TeamData.get(server).teamOf(source.getPlayerOrException().getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You're not on a team.");
+        }
+
+        source.sendSuccess(() -> framed(TeamQuests.summary(server, team)), false);
+        return 1;
     }
 
     private static int succeed(CommandSourceStack source, String message) {

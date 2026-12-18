@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import static net.sabio.neudic_teams.TeamCommands.centered;
+
 public final class TeamQuests {
     private TeamQuests() {}
 
@@ -92,5 +94,24 @@ public final class TeamQuests {
                 .append(Component.literal("\nNew quest: ").withStyle(s -> s.withColor(0xAAAAAA)))
                 .append(tag(next.difficulty()))
                 .append(Component.literal(" " + next.text()).withStyle(s -> s.withColor(0xFFFFFF)));
+    }
+
+    public static Component summary(MinecraftServer server, Team team) {
+        MutableComponent header = Component.empty()
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("Team Quests").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
+                .append(Component.literal(" <<").withStyle(s -> s.withColor(0xAAAAAA)));
+
+        MutableComponent message = Component.empty().append(centered(header, 11));
+
+        for (TeamQuestData.ActiveQuest quest : TeamQuestData.get(server).activeFor(team.name())) {
+            QuestTemplate t = QuestPool.byId(quest.id());
+            message.append(Component.literal("\n- ").withStyle(s -> s.withColor(0xAAAAAA)))
+                    .append(tag(t.difficulty()))
+                    .append(Component.literal(" " + t.text() + " ").withStyle(s -> s.withColor(0xFFFFFF)))
+                    .append(Component.literal(quest.progress() + "/" + t.target()).withStyle(s -> s.withColor(0x55FF55)))
+                    .append(Component.literal(" (+" + t.reward() + " XP)").withStyle(s -> s.withColor(0xFFAA00)));
+        }
+        return message;
     }
 }
