@@ -3,6 +3,7 @@
   "package": "net.sabio.neudic_teams.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "BlockItemMixin",
     "PlayerListMixin",
     "ServerPlayerMixin",
     "TeamCommandMixin"
