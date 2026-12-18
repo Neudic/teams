@@ -167,6 +167,7 @@ public final class TeamCommands {
         }
 
         data.create(name, player);
+        TeamQuestData.get(source.getServer()).clear(name);
         return succeed(source, "Created team " + name + ".");
     }
 
@@ -471,7 +472,7 @@ public final class TeamCommands {
         return 1;
     }
 
-    private static Component framed(Component body) {
+    public static Component framed(Component body) {
         return Component.empty()
                 .append(Component.literal("-".repeat(320 / 6)).withStyle(s -> s.withColor(0x555555)))
                 .append("\n")

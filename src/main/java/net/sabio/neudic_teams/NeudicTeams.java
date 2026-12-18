@@ -2,10 +2,12 @@ package net.sabio.neudic_teams;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.Identifier;
-
+import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +24,12 @@ public class NeudicTeams implements ModInitializer {
 		FriendlyFire.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> TeamCommands.register(dispatcher));
 		ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> TeamNametags.update(listener.getPlayer()));
+		ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((_, killer, killed, _) -> {
+			if (killer instanceof ServerPlayer player) TeamQuests.onKill(player, killed);
+		});
+		PlayerBlockBreakEvents.AFTER.register((_, player, _, state, _) -> {
+			if (player instanceof ServerPlayer serverPlayer) TeamQuests.onBreak(serverPlayer, state);
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (server.getTickCount() % 1200 == 0) TeamData.get(server).awardPlaytime(server);
 		});
