@@ -59,19 +59,19 @@ public final class QuestPool {
     }
 
     private static QuestTemplate kill(String id, QuestDifficulty d, int n, String noun, Predicate<LivingEntity> who) {
-        return new QuestTemplate(id, QuestCategory.PVE, d, "Kill " + n + " " + noun, n, d.xp, true, who, null, null);
+        return new QuestTemplate(id, QuestCategory.PVE, d, "Kill %d " + noun, n, d.xp, true, who, null, null);
     }
 
     private static QuestTemplate killOne(String id, QuestDifficulty d, int reward, String what, Predicate<LivingEntity> who) {
-        return new QuestTemplate(id, QuestCategory.GRINDING, d, "Kill " + what, 1, reward, false, who, null, null);
+        return new QuestTemplate(id, QuestCategory.PVE, d, "Kill " + what, 1, reward, false, who, null, null);
     }
 
     private static QuestTemplate gather(String id, QuestDifficulty d, int n, String verb, String noun, Predicate<BlockState> what) {
-        return new QuestTemplate(id, QuestCategory.GRINDING, d, verb + " " + n + " " + noun, n, d.xp, true, null, what, null);
+        return new QuestTemplate(id, QuestCategory.GRINDING, d, verb + " %d " + noun, n, d.xp, true, null, what, null);
     }
 
     private static QuestTemplate build(String id, QuestDifficulty d, int n, String noun, Predicate<BlockState> what) {
-        return new QuestTemplate(id, QuestCategory.BUILDING, d, "Place " + n + " " + noun, n, d.xp, true, null, null, what);
+        return new QuestTemplate(id, QuestCategory.BUILDING, d, "Place %d " + noun, n, d.xp, true, null, null, what);
     }
 
     private static final List<QuestTemplate> ALL = List.of(
