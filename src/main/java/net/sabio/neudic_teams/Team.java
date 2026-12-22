@@ -57,6 +57,23 @@ public record Team(String name, UUID owner, Set<UUID> members, String tag, TextC
         return "Level " + level() + " (" + xp + "/" + nextLevelXp() + " XP)";
     }
 
+    public static int memberCapAt(int level) {
+        return Math.min(TeamsConfig.maxMemberCap(), TeamsConfig.initialMemberCap() + (level - 1) / 3);
+    }
+
+    public int memberCap() {
+        return memberCapAt(level());
+    }
+
+    public boolean isFull() {
+        return members.size() >= memberCap();
+    }
+
+    public int nextSlotLevel() {
+        int cap = memberCap();
+        return cap >= TeamsConfig.maxMemberCap() ? -1 : 1 + 3 * (cap - TeamsConfig.initialMemberCap() + 1);
+    }
+
     public Optional<Component> tagComponent() {
         if (tag.isEmpty()) return Optional.empty();
         return Optional.of(Component.literal("[" + tag + "]").withStyle(style -> style.withColor(color)));

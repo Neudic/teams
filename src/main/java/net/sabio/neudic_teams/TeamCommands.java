@@ -187,6 +187,10 @@ public final class TeamCommands {
         if (team == null) {
             return fail(source, "The team " + name + " does not exist.");
         }
+        if (team.isFull()) {
+            int unlock = team.nextSlotLevel();
+            return fail(source, team.name() + " is full (" + team.members().size() + "/" + team.memberCap() + ")." + (unlock > 0 ? " The next slot unlocks at Lvl " + unlock + "." : ""));
+        }
 
         data.join(team, player);
         refreshTabList(source.getServer());
@@ -325,7 +329,7 @@ public final class TeamCommands {
                 .append(entryLine(owner))
                 .append("\n");
 
-        message.append(Component.literal("\nMembers [" + members.stream().filter(Entry::online).count() + "/" + members.size() + "]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)));
+        message.append(Component.literal("\nMembers [" + members.size() + "/" + (team.memberCap() - 1) + "]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)));
         if (members.isEmpty()) {
             message.append(Component.literal("\n- None").withStyle(s -> s.withColor(0xAAAAAA)));
         }
@@ -395,9 +399,6 @@ public final class TeamCommands {
                 .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
 
         for (Team team : teams) {
-            long online = team.members().stream()
-                    .filter(uuid -> server.getPlayerList().getPlayer(uuid) != null)
-                    .count();
             int total = team.members().size();
 
             message.append(Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
@@ -405,7 +406,7 @@ public final class TeamCommands {
             message.append(Component.literal(team.name())
                             .withStyle(s -> s.withColor(team.color())
                                     .withClickEvent(new ClickEvent.RunCommand("/teams info " + team.name()))))
-                    .append(Component.literal(" [" + online + "/" + total + "]"))
+                    .append(Component.literal(" [" + total + "/" + team.memberCap() + "]"))
                     .append(Component.literal(" Lv " + team.level() + " (" + team.xp() + " XP)").withStyle(s -> s.withColor(0xAAAAAA)));
         }
 
