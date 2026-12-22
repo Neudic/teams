@@ -1,0 +1,66 @@
+package net.sabio.neudic_teams;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import com.google.gson.annotations.SerializedName;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public final class TeamsConfig {
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("neudic_teams.json");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    private static int initialMemberCap = 3;
+    private static int maxMemberCap = 12;
+
+    private static final class Data {
+        @SerializedName("initial_member_cap")
+        int initialMemberCap = 3;
+        @SerializedName("max_member_cap")
+        int maxMemberCap = 12;
+    }
+
+    private TeamsConfig() {}
+
+    public static int initialMemberCap() {
+        return initialMemberCap;
+    }
+
+    public static int maxMemberCap() {
+        return maxMemberCap;
+    }
+
+    public static void load() {
+        Data data = new Data();
+        boolean exists = Files.exists(FILE);
+        if (exists) {
+            try (Reader reader = Files.newBufferedReader(FILE)) {
+                Data read = GSON.fromJson(reader, Data.class);
+                if (read != null) {
+                    data = read;
+                }
+            } catch (IOException | JsonParseException e) {
+                NeudicTeams.LOGGER.warn("Failed to load config!!! (using Default values)", e);
+            }
+        }
+
+        initialMemberCap = Math.max(1, data.initialMemberCap);
+        maxMemberCap = Math.max(initialMemberCap, data.maxMemberCap);
+        if (initialMemberCap != data.initialMemberCap || maxMemberCap != data.maxMemberCap) {
+            NeudicTeams.LOGGER.warn("The custom config isn't valid!!!! (using Fixed values)");
+        }
+
+        if (!exists) {
+            try {
+                Files.writeString(FILE, GSON.toJson(data));
+            } catch (IOException e) {
+                NeudicTeams.LOGGER.warn("Couldn't write default config!", e);
+            }
+        }
+    }
+}
