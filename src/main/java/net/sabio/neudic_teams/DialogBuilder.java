@@ -1,0 +1,149 @@
+package net.sabio.neudic_teams;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
+import net.minecraft.server.dialog.Dialog;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.awt.*;
+import java.util.List;
+
+public final class DialogBuilder {
+    public record Option(String id, Component display, boolean initial) {}
+
+    private final JsonObject root = new JsonObject();
+    private final JsonArray body = new JsonArray();
+    private final JsonArray inputs = new JsonArray();
+    private final JsonArray actions = new JsonArray();
+    private int buttonWidth = 150;
+
+    private DialogBuilder(Component title) {
+        root.addProperty("type", "multi_action");
+        root.add("title", json(title));
+        root.addProperty("can_close_with_escape", true);
+        root.addProperty("pause", false);
+        root.addProperty("after_action", "close");
+        root.addProperty("columns", 2);
+    }
+
+    public static DialogBuilder create(Component title) {
+        return new DialogBuilder(title);
+    }
+
+    public DialogBuilder columns(int columns) {
+        root.addProperty("columns", columns);
+        return this;
+    }
+
+    public DialogBuilder buttonWidth(int width) {
+        buttonWidth = width;
+        return this;
+    }
+
+    public DialogBuilder text(Component contents) {
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "plain_message");
+        message.add("contents", json(contents));
+        message.addProperty("width", 280);
+        body.add(message);
+        return this;
+    }
+
+    public DialogBuilder textInput(String key, Component label, int maxLength, String initial) {
+        JsonObject input = new JsonObject();
+        input.addProperty("type", "text");
+        input.addProperty("key", key);
+        input.add("label", json(label));
+        input.addProperty("width", 250);
+        input.addProperty("max_length", maxLength);
+        input.addProperty("initial", initial);
+        inputs.add(input);
+        return this;
+    }
+
+    public DialogBuilder options(String key, Component label, List<Option> options) {
+        JsonObject input = new JsonObject();
+        input.addProperty("type", "single_option");
+        input.addProperty("key", key);
+        input.add("label", json(label));
+        input.addProperty("width", 250);
+        JsonArray entries = new JsonArray();
+        for (Option option : options) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", option.id());
+            entry.add("display", json(option.display()));
+            entry.addProperty("initial", option.initial());
+            entries.add(entry);
+        }
+        input.add("options", entries);
+        inputs.add(input);
+        return this;
+    }
+
+    public DialogBuilder button(Component label, String tooltip, String command) {
+        actions.add(buttonJson(label, tooltip, action("run_command", "command", command)));
+        return this;
+    }
+
+    public DialogBuilder button(String label, String tooltip, String command) {
+        return button(Component.literal(label), tooltip, command);
+    }
+
+    public DialogBuilder templateButton(String label, String tooltip, String template) {
+        actions.add(buttonJson(Component.literal(label), tooltip, action("dynamic/run_command", "template", template)));
+        return this;
+    }
+
+    public DialogBuilder exit(String label, String command) {
+        JsonObject action = command == null ? null : action("run_command", "command", command);
+        root.add("exit_action", buttonJson(Component.literal(label), null, action));
+        return this;
+    }
+
+    public void send(ServerPlayer player) {
+        if (!inputs.isEmpty()) {
+            root.add("inputs", inputs);
+        }
+        root.add("body", body);
+        root.add("actions", actions);
+
+        DataResult<Dialog> parsed = Dialog.DIRECT_CODEC.parse(JsonOps.INSTANCE, root);
+        Dialog dialog = parsed.result().orElse(null);
+        if (dialog == null) {
+            NeudicTeams.LOGGER.error("Couldn't build dialog! Create an issue at github.com/Neudic/teams/issues.");
+            return;
+        }
+        player.connection.send(new ClientboundShowDialogPacket(Holder.direct(dialog)));
+    }
+
+    private static JsonObject action(String type, String field, String value) {
+        JsonObject action = new JsonObject();
+        action.addProperty("type", type);
+        action.addProperty(field, value);
+        return action;
+    }
+
+    private JsonObject buttonJson(Component label, String tooltip, JsonObject action) {
+        JsonObject button = new JsonObject();
+        button.add("label", json(label));
+        if (tooltip != null) {
+            button.add("tooltip", json(Component.literal(tooltip).withStyle(s -> s.withColor(0xFFFFFF))));
+        }
+        button.addProperty("width", buttonWidth);
+        if (action != null) {
+            button.add("action", action);
+        }
+        return button;
+    }
+
+    private static JsonElement json(Component component) {
+        return ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).result().orElseThrow();
+    }
+}

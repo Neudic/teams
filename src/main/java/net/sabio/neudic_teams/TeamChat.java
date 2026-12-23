@@ -18,7 +18,7 @@ public final class TeamChat {
         Team team = TeamData.get(server).teamOf(sender.getUUID()).orElseThrow();
 
         Component line = Component.empty()
-                .append(Component.literal("[Team] ").withStyle(s -> s.withColor(0xAAAAAA).withItalic(true)))
+                .append(Component.literal("[Team] ").withStyle(s -> s.withColor(0xD4D4D4).withItalic(true)))
                 .append(Component.literal("<").append(sender.getName()).append("> "))
                 .append(Component.literal(text));
 

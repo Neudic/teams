@@ -26,10 +26,21 @@ public final class TeamCommands {
             "black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold",
             "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"
     );
-    private record Entry(String name, boolean online) {}
+    record Entry(String name, boolean online) {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("teams")
+                .executes(TeamCommands::menu)
+                .then(Commands.literal("menu")
+                        .executes(TeamCommands::menu)
+                        .then(Commands.literal("info")
+                                .executes(ctx -> TeamDialogs.info(ctx.getSource(), null))
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .executes(ctx -> TeamDialogs.info(ctx.getSource(), StringArgumentType.getString(ctx, "name")))))
+                        .then(Commands.literal("list")
+                                .executes(ctx -> TeamDialogs.list(ctx.getSource())))
+                        .then(Commands.literal("quests")
+                                .executes(ctx -> TeamDialogs.quests(ctx.getSource()))))
                 .then(Commands.literal("chat")
                         .then(Commands.argument("message", StringArgumentType.greedyString())
                                 .executes(TeamCommands::chat)))
@@ -268,14 +279,14 @@ public final class TeamCommands {
         return succeed(source, "Disbanded team " + team.name() + ".");
     }
 
-    private static Entry entry(MinecraftServer server, UUID uuid) {
+    static Entry entry(MinecraftServer server, UUID uuid) {
         return new Entry(nameOf(server, uuid), server.getPlayerList().getPlayer(uuid) != null);
     }
 
-    private static MutableComponent entryLine(Entry e) {
-        MutableComponent line = Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA)));
+    static MutableComponent entryLine(Entry e) {
+        MutableComponent line = Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4)));
         line.append(Component.literal("⬤ ").withStyle(s -> s.withColor(e.online() ? TextColor.fromRgb(0x55FF55) : TextColor.fromRgb(0x555555))));
-        return line.append(Component.literal(e.name()).withStyle(s -> s.withColor(e.online() ? TextColor.fromRgb(0xFFFFFF) : TextColor.fromRgb(0xAAAAAA))));
+        return line.append(Component.literal(e.name()).withStyle(s -> s.withColor(e.online() ? TextColor.fromRgb(0xFFFFFF) : TextColor.fromRgb(0xD4D4D4))));
     }
 
     private static String nameOf(MinecraftServer server, UUID uuid) {
@@ -314,15 +325,15 @@ public final class TeamCommands {
                         .thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
-        MutableComponent header = Component.empty().append(Component.literal(">>  ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+        MutableComponent header = Component.empty().append(Component.literal(">>  ").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))));
         team.tagComponent().ifPresent(tag -> header.append(tag).append(" "));
         header.append(Component.literal("Team " + team.name())
                     .withStyle(s -> s.withColor(team.color()).withBold(true)))
-                .append(Component.literal("  <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+                .append(Component.literal("  <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))));
         MutableComponent message = Component.empty().append(centered(header, ("Team " + team.name()).length()));
 
         message.append(Component.literal("\n\n" + team.levelLabel())
-                .withStyle(s -> s.withColor(0xAAAAAA)))
+                .withStyle(s -> s.withColor(0xD4D4D4)))
                 .append("\n").append(xpBar(team)).append("\n");
 
         message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
@@ -331,7 +342,7 @@ public final class TeamCommands {
 
         message.append(Component.literal("\nMembers [" + members.size() + "/" + (team.memberCap() - 1) + "]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)));
         if (members.isEmpty()) {
-            message.append(Component.literal("\n- None").withStyle(s -> s.withColor(0xAAAAAA)));
+            message.append(Component.literal("\n- None").withStyle(s -> s.withColor(0xD4D4D4)));
         }
         for (Entry e : members) {
             message.append(entryLine(e));
@@ -343,7 +354,7 @@ public final class TeamCommands {
 
     static Component xpBar(Team team) {
         return ProgressBar.render(team.levelProgress(), 20)
-                .append(Component.literal(" " + (int) (team.levelProgress() * 100) + "%").withStyle(s -> s.withColor(0xAAAAAA)));
+                .append(Component.literal(" " + (int) (team.levelProgress() * 100) + "%").withStyle(s -> s.withColor(0xD4D4D4)));
     }
 
     private static int pxWidth(String text) {
@@ -380,7 +391,7 @@ public final class TeamCommands {
                 .append(Component.literal(player.getName().getString())
                         .withStyle(s -> s.withColor(team.color())))
                 .append(Component.literal(" " + action + " the team.")
-                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))));
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
@@ -393,21 +404,21 @@ public final class TeamCommands {
         }
 
         MutableComponent message = Component.empty()
-                .append(Component.literal(">> ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))))
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))))
                 .append(Component.literal("Teams [" + teams.size() + "]")
                         .withStyle(s -> s.withColor(TextColor.fromRgb(0xFFAA00)).withBold(true)))
-                .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+                .append(Component.literal(" <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))));
 
         for (Team team : teams) {
             int total = team.members().size();
 
-            message.append(Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xAAAAAA))));
+            message.append(Component.literal("\n- ").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))));
             team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
             message.append(Component.literal(team.name())
                             .withStyle(s -> s.withColor(team.color())
                                     .withClickEvent(new ClickEvent.RunCommand("/teams info " + team.name()))))
                     .append(Component.literal(" [" + total + "/" + team.memberCap() + "]"))
-                    .append(Component.literal(" Lv " + team.level() + " (" + team.xp() + " XP)").withStyle(s -> s.withColor(0xAAAAAA)));
+                    .append(Component.literal(" Lv " + team.level() + " (" + team.xp() + " XP)").withStyle(s -> s.withColor(0xD4D4D4)));
         }
 
         source.sendSuccess(() -> framed(message), false);
@@ -433,7 +444,7 @@ public final class TeamCommands {
         }
 
         data.setFriendlyFire(team, enabled);
-        notifyTeam(server, team, player, Component.literal("Friendly fire was " + state + " for your team.").withStyle(s -> s.withColor(0xAAAAAA)));
+        notifyTeam(server, team, player, Component.literal("Friendly fire was " + state + " for your team.").withStyle(s -> s.withColor(0xD4D4D4)));
         return succeed(source, "Friendly fire " + state + ".");
     }
 
@@ -447,11 +458,11 @@ public final class TeamCommands {
         }
 
         MutableComponent message = Component.empty()
-                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xD4D4D4)))
                 .append(Component.literal("Team Settings").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
-                .append(Component.literal(" <<\n").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal(" <<\n").withStyle(s -> s.withColor(0xD4D4D4)))
                 .append(Component.literal("Tag: ").withStyle(s -> s.withColor(0xFFAA00)))
-                .append(team.tagComponent().orElse(Component.literal("None").withStyle(s -> s.withColor(0xAAAAAA))))
+                .append(team.tagComponent().orElse(Component.literal("None").withStyle(s -> s.withColor(0xD4D4D4))))
                 .append(Component.literal("\nFriendly fire: ").withStyle(s -> s.withColor(0xFFAA00)))
                 .append(team.friendlyFire()
                     ? Component.literal("Enabled").withStyle(s -> s.withColor(0x55FF55)) : Component.literal("Disabled").withStyle(s -> s.withColor(0xFF5555)));
@@ -532,12 +543,16 @@ public final class TeamCommands {
         return 1;
     }
 
+    private static int menu(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        return TeamDialogs.home(ctx.getSource());
+    }
+
     private static int succeed(CommandSourceStack source, String message) {
         source.sendSuccess(() -> framed(Component.literal(message)), false);
         return 1;
     }
 
-    private static int fail(CommandSourceStack source, String message) {
+    static int fail(CommandSourceStack source, String message) {
         source.sendFailure(framed(Component.literal(message)));
         return 0;
     }

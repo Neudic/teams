@@ -102,8 +102,8 @@ public class TeamData extends SavedData {
 
     public void awardPlaytime(MinecraftServer server) {
         MutableComponent gain = Component.empty()
-                .append(Component.literal("+1 Team XP ").withStyle(s -> s.withColor(0xAAAAAA)))
-                .append(Component.literal("(playtime)").withStyle(s -> s.withColor(0xAAAAAA).withItalic(true)));
+                .append(Component.literal("+1 Team XP ").withStyle(s -> s.withColor(0xD4D4D4)))
+                .append(Component.literal("(playtime)").withStyle(s -> s.withColor(0xD4D4D4).withItalic(true)));
 
         for (Team team : List.copyOf(teams.values())) {
             int online = 0;

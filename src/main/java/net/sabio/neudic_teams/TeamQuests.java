@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -85,7 +86,7 @@ public final class TeamQuests {
         return Component.empty()
                 .append(Component.literal("Quest halfway! ").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(tag(t.difficulty()))
-                .append(Component.literal(" " + t.describe(target) + " (" + progress + "/" + target + ")").withStyle(s -> s.withColor(0xAAAAAA)));
+                .append(Component.literal(" " + t.describe(target) + " (" + progress + "/" + target + ")").withStyle(s -> s.withColor(0xD4D4D4)));
     }
 
     private static Component completeMessage(QuestTemplate done, int doneTarget, int reward, QuestTemplate next, int nextTarget, Team team) {
@@ -93,19 +94,19 @@ public final class TeamQuests {
                 .append(Component.literal("Quest complete! ").withStyle(s -> s.withColor(0x55FF55).withBold(true)))
                 .append(Component.literal("+" + reward + " XP").withStyle(s -> s.withColor(0xFFAA00)))
                 .append("\n").append(tag(done.difficulty()))
-                .append(Component.literal(" " + done.describe(doneTarget)).withStyle(s -> s.withColor(0xAAAAAA)))
-                .append(Component.literal("\n" + team.levelLabel()).withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal(" " + done.describe(doneTarget)).withStyle(s -> s.withColor(0xD4D4D4)))
+                .append(Component.literal("\n" + team.levelLabel()).withStyle(s -> s.withColor(0xD4D4D4)))
                 .append("\n").append(TeamCommands.xpBar(team))
-                .append(Component.literal("\nNew quest: ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal("\nNew quest: ").withStyle(s -> s.withColor(0xD4D4D4)))
                 .append(tag(next.difficulty()))
                 .append(Component.literal(" " + next.describe(nextTarget)).withStyle(s -> s.withColor(0xFFFFFF)));
     }
 
     public static Component summary(MinecraftServer server, Team team) {
         MutableComponent header = Component.empty()
-                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xAAAAAA)))
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xD4D4D4)))
                 .append(Component.literal("Team Quests").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
-                .append(Component.literal(" <<").withStyle(s -> s.withColor(0xAAAAAA)));
+                .append(Component.literal(" <<").withStyle(s -> s.withColor(0xD4D4D4)));
 
         MutableComponent message = Component.empty().append(centered(header, 11));
 
@@ -120,5 +121,21 @@ public final class TeamQuests {
                     .append(Component.literal(" (+" + quest.rewardFor(t) + " XP)").withStyle(s -> s.withColor(0xFFAA00)));
         }
         return message;
+    }
+
+    public static List<Component> blocks(MinecraftServer server, Team team) {
+        List<Component> blocks = new ArrayList<>();
+        for (TeamQuestData.ActiveQuest quest : TeamQuestData.get(server).activeFor(team)) {
+            QuestTemplate t = QuestPool.byId(quest.id());
+            int target = quest.targetFor(t);
+            blocks.add(Component.empty()
+                    .append(tag(t.difficulty()))
+                    .append(Component.literal(" " + t.describe(target)).withStyle(s -> s.withColor(0xFFFFFF)))
+                    .append("\n")
+                    .append(ProgressBar.render((double) quest.progress() / target, 16))
+                    .append(Component.literal(" " + quest.progress() + "/" + target).withStyle(s -> s.withColor(0x55FF55)))
+                    .append(Component.literal("  +" + quest.rewardFor(t) + " XP").withStyle(s -> s.withColor(0xFFAA00))));
+        }
+        return blocks;
     }
 }
