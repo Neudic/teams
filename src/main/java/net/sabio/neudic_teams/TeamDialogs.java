@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 public final class TeamDialogs {
     private TeamDialogs() {}
@@ -42,6 +43,8 @@ public final class TeamDialogs {
         DialogBuilder dialog = DialogBuilder.create(title("Teams"));
         if (team == null) {
             dialog.text(text("You're not on a team yet.", 0xFFFFFF));
+            dialog.button("Create Team", "Start your own team", "teams menu create");
+            dialog.button("Join Team", "Join an existing team", "teams menu join");
         } else {
             dialog.text(Component.empty()
                     .append(teamName(team))
@@ -51,6 +54,13 @@ public final class TeamDialogs {
             dialog.button("Quests", "Your team's active quests", "teams menu quests");
         }
         dialog.button("Team List", "Browse every team", "teams menu list");
+        if (team != null) {
+            dialog.button("Team Chat", "Message your teammates", "teams menu chat");
+            dialog.button("Leave Team", "Leave " + team.name(), "teams menu leave");
+            if (team.owner().equals(player.getUUID())) {
+                dialog.button("Disband Team", "Delete the team for everyone", "teams menu disband");
+            }
+        }
         dialog.exit("Close", null).send(player);
         return 1;
     }
@@ -76,7 +86,7 @@ public final class TeamDialogs {
         MutableComponent roster = Component.empty()
                 .append(Component.literal("Owner").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(TeamCommands.entryLine(owner))
-                .append(Component.literal("\n\nMembers " + members.size() + "/" + (team.memberCap() - 1))
+                .append(Component.literal("\n\nMembers [" + members.size() + "/" + (team.memberCap() - 1) + "]")
                         .withStyle(s -> s.withColor(0xFFAA00).withBold(true)));
         if (members.isEmpty()) roster.append(text("\n- None", 0xFFFFFF));
         for (TeamCommands.Entry entry : members) {
@@ -123,6 +133,102 @@ public final class TeamDialogs {
             dialog.text(block);
         }
         dialog.button("Refresh", "Update quest progress", "teams menu quests")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int create(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (TeamData.get(source.getServer()).teamOf(player.getUUID()).isPresent()) {
+            return TeamCommands.fail(source, "Leave your team first.");
+        }
+
+        DialogBuilder.create(title("Create Team"))
+                .text(text("The name for your team (16 chars, spaceless)", 0xD4D4D4))
+                .textInput("name", Component.literal("Team name"), 16, "")
+                .templateButton("Create", "Create the team", "teams create $(name)")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int join(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        TeamData data = TeamData.get(source.getServer());
+        if (data.teamOf(player.getUUID()).isPresent()) {
+            return TeamCommands.fail(source, "Leave your team first.");
+        }
+
+        List<Team> teams = data.all();
+        DialogBuilder dialog = DialogBuilder.create(title("Join a Team"))
+                .columns(1).buttonWidth(250)
+                .text(text(teams.isEmpty() ? "There are no teams to join." : "Pick a team to join", 0xD4D4D4));
+        for (Team team : teams) {
+            dialog.button(listLabel(team), team.isFull() ? "This team is full" : "Join " + team.name(), "teams join " + team.name());
+        }
+        dialog.button("Refresh", "Update this list", "teams menu join")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int leave(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        Team team = TeamData.get(server).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        boolean owner = team.owner().equals(player.getUUID());
+        DialogBuilder dialog = DialogBuilder.create(title("Leave Team")).columns(1);
+        if (owner && team.members().size() > 1) {
+            dialog.text(text("You are the owner of " + team.name() + ". Choose your successor:", 0xD4D4D4));
+            team.members().stream()
+                    .filter(uuid -> !uuid.equals(player.getUUID()))
+                    .map(uuid -> server.getPlayerList().getPlayer(uuid))
+                    .filter(Objects::nonNull)
+                    .forEach(successor -> dialog.button(successor.getName().getString(), "Choose them as the new owner", "teams leave " + successor.getName().getString()));
+            dialog.button("Automatic", "The longest-standing member becomes owner", "teams leave");
+        } else {
+            dialog.text(text(owner ? "You're the only member, so leaving will disband the team." : "Leave " + team.name() + "?", 0xD4D4D4));
+            dialog.button("Leave Team", "Leave " + team.name(), "teams leave");
+        }
+        dialog.exit("Stay", "teams menu").send(player);
+        return 1;
+    }
+
+    static int disband(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+        if (!team.owner().equals(player.getUUID())) {
+            return TeamCommands.fail(source, "Only the team owner can disband the team.");
+        }
+
+        DialogBuilder.create(title("Disband Team")).columns(1)
+                .text(Component.empty()
+                        .append(text("Disband ", 0xD4D4D4)).append(teamName(team))
+                        .append(text("? This removes the team for all " + team.members().size() + " members and can't be undone.", 0xD4D4D4)))
+                .button(Component.literal("Disband Team").withStyle(s -> s.withColor(0xFF5555)), "Permanently delete the team", "teams disband")
+                .exit("Cancel", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int chat(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (TeamData.get(source.getServer()).teamOf(player.getUUID()).isEmpty()) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        DialogBuilder.create(title("Team Chat"))
+                .text(text("Only your teammates will see this message.", 0xD4D4D4))
+                .textInput("message", Component.literal("Message"), 256, "")
+                .templateButton("Send", "Send to your team", "teams chat $(message)")
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
