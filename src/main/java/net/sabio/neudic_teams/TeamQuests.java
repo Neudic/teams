@@ -95,7 +95,6 @@ public final class TeamQuests {
                 .append(Component.literal("+" + reward + " XP").withStyle(s -> s.withColor(0xFFAA00)))
                 .append("\n").append(tag(done.difficulty()))
                 .append(Component.literal(" " + done.describe(doneTarget)).withStyle(s -> s.withColor(0xD4D4D4)))
-                .append(Component.literal("\n" + team.levelLabel()).withStyle(s -> s.withColor(0xD4D4D4)))
                 .append("\n").append(TeamCommands.xpBar(team))
                 .append(Component.literal("\nNew quest: ").withStyle(s -> s.withColor(0xD4D4D4)))
                 .append(tag(next.difficulty()))
@@ -116,8 +115,8 @@ public final class TeamQuests {
             message.append("\n").append(tag(t.difficulty()))
                     .append(Component.literal(" " + t.describe(target)).withStyle(s -> s.withColor(0xFFFFFF)))
                     .append("\n  ")
-                    .append(ProgressBar.render((double) quest.progress() / target, 12))
-                    .append(Component.literal(" " + quest.progress() + "/" + target).withStyle(s -> s.withColor(0x55FF55)))
+                    .append(ProgressBar.render((double) quest.progress() / target, 12, t.difficulty().color))
+                    .append(Component.literal(" " + quest.progress() + "/" + target).withStyle(s -> s.withColor(t.difficulty().color)))
                     .append(Component.literal(" (+" + quest.rewardFor(t) + " XP)").withStyle(s -> s.withColor(0xFFAA00)));
         }
         return message;
@@ -132,8 +131,8 @@ public final class TeamQuests {
                     .append(tag(t.difficulty()))
                     .append(Component.literal(" " + t.describe(target)).withStyle(s -> s.withColor(0xFFFFFF)))
                     .append("\n")
-                    .append(ProgressBar.render((double) quest.progress() / target, 16))
-                    .append(Component.literal(" " + quest.progress() + "/" + target).withStyle(s -> s.withColor(0x55FF55)))
+                    .append(ProgressBar.render((double) quest.progress() / target, 16, t.difficulty().color))
+                    .append(Component.literal(" " + quest.progress() + "/" + target).withStyle(s -> s.withColor(t.difficulty().color)))
                     .append(Component.literal("  +" + quest.rewardFor(t) + " XP").withStyle(s -> s.withColor(0xFFAA00))));
         }
         return blocks;

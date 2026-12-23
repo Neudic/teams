@@ -53,8 +53,16 @@ public record Team(String name, UUID owner, Set<UUID> members, String tag, TextC
         return (xp - start) / (double) (nextLevelXp() - start);
     }
 
+    public int currentLevelXp() {
+        return Math.max(0, xp - xpForLevel(level()));
+    }
+
+    public int levelXpNeeded() {
+        return Math.toIntExact(Math.clamp(nextLevelXp() - xpForLevel(level()), 1L, Integer.MAX_VALUE));
+    }
+
     public String levelLabel() {
-        return "Level " + level() + " (" + xp + "/" + nextLevelXp() + " XP)";
+        return "Level " + level() + " (" + currentLevelXp() + "/" + levelXpNeeded() + " XP)";
     }
 
     public static int memberCapAt(int level) {

@@ -332,9 +332,7 @@ public final class TeamCommands {
                 .append(Component.literal("  <<").withStyle(s -> s.withColor(TextColor.fromRgb(0xD4D4D4))));
         MutableComponent message = Component.empty().append(centered(header, ("Team " + team.name()).length()));
 
-        message.append(Component.literal("\n\n" + team.levelLabel())
-                .withStyle(s -> s.withColor(0xD4D4D4)))
-                .append("\n").append(xpBar(team)).append("\n");
+        message.append("\n").append(xpBar(team)).append("\n");
 
         message.append(Component.literal("\nOwner [" + (owner.online() ? 1 : 0) + "/1]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append(entryLine(owner))
@@ -353,8 +351,10 @@ public final class TeamCommands {
     }
 
     static Component xpBar(Team team) {
-        return ProgressBar.render(team.levelProgress(), 20)
-                .append(Component.literal(" " + (int) (team.levelProgress() * 100) + "%").withStyle(s -> s.withColor(0xD4D4D4)));
+        return Component.literal("Lv " + team.level() + " ")
+                .append(ProgressBar.render(team.levelProgress(), 20, 0x55FF55))
+                .append(Component.literal(" " + (int) (team.levelProgress() * 100) + "%").withStyle(s -> s.withColor(0xD4D4D4)))
+                .append(Component.literal(" (" + team.currentLevelXp() + "/" + team.levelXpNeeded() + " XP)").withStyle(s -> s.withColor(0xD4D4D4)));
     }
 
     private static int pxWidth(String text) {

@@ -45,9 +45,8 @@ public final class TeamDialogs {
         } else {
             dialog.text(Component.empty()
                     .append(teamName(team))
-                    .append(text("\n" + team.levelLabel(), 0xFFFFFF))
                     .append("\n").append(TeamCommands.xpBar(team))
-                    .append(text("\nMembers " + team.members().size() + "/" + team.memberCap(), 0xFFFFFF)));
+                    .append(text("\n\uD83D\uDC65 " + team.members().size() + "/" + team.memberCap(), 0xFFFFFF)));
             dialog.button("Team Info", "Members, level and slots", "teams menu info");
             dialog.button("Quests", "Your team's active quests", "teams menu quests");
         }
@@ -86,7 +85,7 @@ public final class TeamDialogs {
 
         String self = name == null ? "teams menu info" : "teams menu info " + name;
         DialogBuilder.create(teamName(team))
-                .text(Component.empty().append(text(team.levelLabel(), 0xFFFFFF)).append("\n").append(TeamCommands.xpBar(team)))
+                .text(Component.empty().append(TeamCommands.xpBar(team)))
                 .text(roster)
                 .button("Refresh", "Update this page", self)
                 .exit("Back", name == null ? "teams menu" : "teams menu list")
@@ -119,7 +118,7 @@ public final class TeamDialogs {
         }
 
         DialogBuilder dialog = DialogBuilder.create(title("Team Quests"))
-                .text(Component.empty().append(text(team.levelLabel(), 0xFFFFFF)).append("\n").append(TeamCommands.xpBar(team)));
+                .text(Component.empty().append(TeamCommands.xpBar(team)));
         for (Component block : TeamQuests.blocks(server, team)) {
             dialog.text(block);
         }
