@@ -32,7 +32,7 @@ public class NeudicTeams implements ModInitializer {
 			if (player instanceof ServerPlayer serverPlayer) TeamQuests.onBreak(serverPlayer, state);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
-			if (server.getTickCount() % 1200 == 0) TeamData.get(server).awardPlaytime(server);
+			if (server.getTickCount() % 12000 == 0) TeamData.get(server).awardPlaytime(server);
 		});
 	}
 }
