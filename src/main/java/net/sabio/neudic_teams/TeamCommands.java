@@ -22,7 +22,7 @@ import net.minecraft.server.players.NameAndId;
 import java.util.*;
 
 public final class TeamCommands {
-    private static final List<String> COLORS = List.of(
+    static final List<String> COLORS = List.of(
             "black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold",
             "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"
     );
@@ -50,7 +50,12 @@ public final class TeamCommands {
                         .then(Commands.literal("disband")
                                 .executes(ctx -> TeamDialogs.disband(ctx.getSource())))
                         .then(Commands.literal("chat")
-                                .executes(ctx -> TeamDialogs.chat(ctx.getSource()))))
+                                .executes(ctx -> TeamDialogs.chat(ctx.getSource())))
+                        .then(Commands.literal("settings")
+                                .executes(ctx -> TeamDialogs.settings(ctx.getSource())))
+                        .then(Commands.literal("admin")
+                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                .executes(ctx -> TeamDialogs.admin(ctx.getSource()))))
                 .then(Commands.literal("chat")
                         .then(Commands.argument("message", StringArgumentType.greedyString())
                                 .executes(TeamCommands::chat)))

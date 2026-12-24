@@ -2,8 +2,10 @@ package net.sabio.neudic_teams;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -56,10 +58,14 @@ public final class TeamDialogs {
         dialog.button("Team List", "Browse every team", "teams menu list");
         if (team != null) {
             dialog.button("Team Chat", "Message your teammates", "teams menu chat");
+            dialog.button("Settings", "Tag and friendly fire", "teams menu settings");
             dialog.button("Leave Team", "Leave " + team.name(), "teams menu leave");
             if (team.owner().equals(player.getUUID())) {
                 dialog.button("Disband Team", "Delete the team for everyone", "teams menu disband");
             }
+        }
+        if (isOp(source)) {
+            dialog.button("Admin", "Manage teams on this server", "teams menu admin");
         }
         dialog.exit("Close", null).send(player);
         return 1;
@@ -229,6 +235,70 @@ public final class TeamDialogs {
                 .text(text("Only your teammates will see this message.", 0xD4D4D4))
                 .textInput("message", Component.literal("Message"), 256, "")
                 .templateButton("Send", "Send to your team", "teams chat $(message)")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static boolean isOp(CommandSourceStack source) {
+        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+    }
+
+    private static List<DialogBuilder.Option> colorOptions(Team team) {
+        return TeamCommands.COLORS.stream().map(name -> {
+            TextColor color = TextColor.parseColor(name).result().orElse(TextColor.fromRgb(0xFFFFFF));
+            return new DialogBuilder.Option(name, Component.literal(name).withStyle(s -> s.withColor(color)), color.equals(team.color()));
+        }).toList();
+    }
+
+    static int settings(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        MutableComponent summary = Component.empty()
+                .append(text("Tag: ", 0xFFAA00))
+                .append(team.tagComponent().orElse(text("None", 0xD4D4D4)))
+                .append(text("\nFriendly fire: ", 0xD4D4D4))
+                .append(team.friendlyFire() ? text("Enabled", 0x55FF55) : text("Disabled", 0xFF5555));
+
+        DialogBuilder dialog = DialogBuilder.create(title("Team Settings")).text(summary);
+        if (team.owner().equals(player.getUUID())) {
+            dialog.textInput("tag", Component.literal("Tag (max 5 chars)"), 5, team.tag())
+                    .options("color", Component.literal("Tag color"), colorOptions(team))
+                    .templateButton("Set Tag", "Change the tag text", "teams settings tag name $(tag)")
+                    .templateButton("Set Tag Color", "Change the tag color", "teams settings tag color $(color)")
+                    .button(team.friendlyFire() ? "Disable Friendly Fire" : "Enable Friendly Fire", "Toggle damage between teammates", "teams settings friendlyFire " + !team.friendlyFire());
+        } else {
+            dialog.text(text("Only the team owner can change these.", 0xD4D4D4));
+        }
+        dialog.button("Refresh", "Update this page", "teams menu settings")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int admin(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        List<Team> teams = TeamData.get(source.getServer()).all();
+
+        DialogBuilder dialog = DialogBuilder.create(title("Admin"));
+        if (teams.isEmpty()) {
+            dialog.text(text("There are no teams to manage yet.", 0xD4D4D4));
+        } else {
+            dialog.text(text("Add, set or query a team's XP or level.", 0xD4D4D4))
+                    .options("team", Component.literal("Team"), teams.stream().map(t -> new DialogBuilder.Option(t.name(), teamName(t), false)).toList())
+                    .textInput("amount", Component.literal("Amount"), 10, "1")
+                    .options("unit", Component.literal("Unit"), List.of(
+                            new DialogBuilder.Option("points", Component.literal("XP points"), true),
+                            new DialogBuilder.Option("levels", Component.literal("Levels"), false)))
+                    .templateButton("Add", "Add to the team's XP or level", "teams admin xp add $(team) $(amount) $(unit)")
+                    .templateButton("Set", "Set the team's XP or level", "teams admin xp set $(team) $(amount) $(unit)")
+                    .templateButton("Query", "Returns the team's current value", "teams admin xp query $(team) $(unit)");
+        }
+        dialog.button("Refresh", "Update this page", "teams menu admin")
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
