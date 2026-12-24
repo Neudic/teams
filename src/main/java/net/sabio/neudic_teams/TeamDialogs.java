@@ -24,6 +24,10 @@ public final class TeamDialogs {
         return Component.literal(value).withStyle(s -> s.withColor(0xFFAA00).withBold(true));
     }
 
+    private static Component labeled(String sprite, String text) {
+        return Component.empty().append(Icons.item(sprite)).append(" ").append(Component.literal(text));
+    }
+
     private static MutableComponent teamName(Team team) {
         MutableComponent name = Component.empty();
         team.tagComponent().ifPresent(tag -> name.append(tag).append(" "));
@@ -45,27 +49,27 @@ public final class TeamDialogs {
         DialogBuilder dialog = DialogBuilder.create(title("Teams"));
         if (team == null) {
             dialog.text(text("You're not on a team yet.", 0xFFFFFF));
-            dialog.button("Create Team", "Start your own team", "teams menu create");
-            dialog.button("Join Team", "Join an existing team", "teams menu join");
+            dialog.button(labeled("emerald", "Create Team"), "Start your own team", "teams menu create");
+            dialog.button(labeled("ender_pearl", "Join Team"), "Join an existing team", "teams menu join");
         } else {
             dialog.text(Component.empty()
                     .append(teamName(team))
                     .append("\n").append(TeamCommands.xpBar(team))
                     .append(text("\n\uD83D\uDC65 " + team.members().size() + "/" + team.memberCap(), 0xFFFFFF)));
-            dialog.button("Team Info", "Members, level and slots", "teams menu info");
-            dialog.button("Quests", "Your team's active quests", "teams menu quests");
+            dialog.button(labeled("book", "Team Info"), "Members, level and slots", "teams menu info");
+            dialog.button(labeled("writable_book", "Quests"), "Your team's active quests", "teams menu quests");
         }
-        dialog.button("Team List", "Browse every team", "teams menu list");
+        dialog.button(labeled("paper", "Team List"), "Browse every team", "teams menu list");
         if (team != null) {
-            dialog.button("Team Chat", "Message your teammates", "teams menu chat");
-            dialog.button("Settings", "Tag and friendly fire", "teams menu settings");
-            dialog.button("Leave Team", "Leave " + team.name(), "teams menu leave");
+            dialog.button(labeled("feather", "Team Chat"), "Message your teammates", "teams menu chat");
+            dialog.button(labeled("comparator", "Settings"), "Tag and friendly fire", "teams menu settings");
+            dialog.button(labeled("iron_door", "Leave Team"), "Leave " + team.name(), "teams menu leave");
             if (team.owner().equals(player.getUUID())) {
-                dialog.button("Disband Team", "Delete the team for everyone", "teams menu disband");
+                dialog.button(labeled("barrier", "Disband Team"), "Delete the team for everyone", "teams menu disband");
             }
         }
         if (isOp(source)) {
-            dialog.button("Admin", "Manage teams on this server", "teams menu admin");
+            dialog.button(labeled("nether_star", "Admin"), "Manage teams on this server", "teams menu admin");
         }
         dialog.exit("Close", null).send(player);
         return 1;
@@ -153,7 +157,7 @@ public final class TeamDialogs {
         DialogBuilder.create(title("Create Team"))
                 .text(text("The name for your team (16 chars, spaceless)", 0xD4D4D4))
                 .textInput("name", Component.literal("Team name"), 16, "")
-                .templateButton("Create", "Create the team", "teams create $(name)")
+                .templateButton(labeled("emerald", "Create"), "Create the team", "teams create $(name)")
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
@@ -196,10 +200,10 @@ public final class TeamDialogs {
                     .map(uuid -> server.getPlayerList().getPlayer(uuid))
                     .filter(Objects::nonNull)
                     .forEach(successor -> dialog.button(successor.getName().getString(), "Choose them as the new owner", "teams leave " + successor.getName().getString()));
-            dialog.button("Automatic", "The longest-standing member becomes owner", "teams leave");
+            dialog.button(labeled("iron_door", "Automatic"), "The longest-standing member becomes owner", "teams leave");
         } else {
             dialog.text(text(owner ? "You're the only member, so leaving will disband the team." : "Leave " + team.name() + "?", 0xD4D4D4));
-            dialog.button("Leave Team", "Leave " + team.name(), "teams leave");
+            dialog.button(labeled("iron_door", "Leave Team"), "Leave " + team.name(), "teams leave");
         }
         dialog.exit("Stay", "teams menu").send(player);
         return 1;
@@ -219,7 +223,7 @@ public final class TeamDialogs {
                 .text(Component.empty()
                         .append(text("Disband ", 0xD4D4D4)).append(teamName(team))
                         .append(text("? This removes the team for all " + team.members().size() + " members and can't be undone.", 0xD4D4D4)))
-                .button(Component.literal("Disband Team").withStyle(s -> s.withColor(0xFF5555)), "Permanently delete the team", "teams disband")
+                .button(Component.empty().append(Icons.item("barrier")).append(" ").append(Component.literal("Disband Team").withStyle(s -> s.withColor(0xFF5555))), "Permanently delete the team", "teams disband")
                 .exit("Cancel", "teams menu")
                 .send(player);
         return 1;
@@ -234,7 +238,7 @@ public final class TeamDialogs {
         DialogBuilder.create(title("Team Chat"))
                 .text(text("Only your teammates will see this message.", 0xD4D4D4))
                 .textInput("message", Component.literal("Message"), 256, "")
-                .templateButton("Send", "Send to your team", "teams chat $(message)")
+                .templateButton(labeled("arrow", "Send"), "Send to your team", "teams chat $(message)")
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
@@ -268,9 +272,9 @@ public final class TeamDialogs {
         if (team.owner().equals(player.getUUID())) {
             dialog.textInput("tag", Component.literal("Tag (max 5 chars)"), 5, team.tag())
                     .options("color", Component.literal("Tag color"), colorOptions(team))
-                    .templateButton("Set Tag", "Change the tag text", "teams settings tag name $(tag)")
-                    .templateButton("Set Tag Color", "Change the tag color", "teams settings tag color $(color)")
-                    .button(team.friendlyFire() ? "Disable Friendly Fire" : "Enable Friendly Fire", "Toggle damage between teammates", "teams settings friendlyFire " + !team.friendlyFire());
+                    .templateButton(labeled("name_tag", "Set Tag"), "Change the tag text", "teams settings tag name $(tag)")
+                    .templateButton(labeled("red_dye", "Set Color"), "Change the tag color", "teams settings tag color $(color)")
+                    .button(labeled("iron_sword", team.friendlyFire() ? "Disable Friendly Fire" : "Enable Friendly Fire"), "Toggle damage between teammates", "teams settings friendlyFire " + !team.friendlyFire());
         } else {
             dialog.text(text("Only the team owner can change these.", 0xD4D4D4));
         }
@@ -294,9 +298,9 @@ public final class TeamDialogs {
                     .options("unit", Component.literal("Unit"), List.of(
                             new DialogBuilder.Option("points", Component.literal("XP points"), true),
                             new DialogBuilder.Option("levels", Component.literal("Levels"), false)))
-                    .templateButton("Add", "Add to the team's XP or level", "teams admin xp add $(team) $(amount) $(unit)")
-                    .templateButton("Set", "Set the team's XP or level", "teams admin xp set $(team) $(amount) $(unit)")
-                    .templateButton("Query", "Returns the team's current value", "teams admin xp query $(team) $(unit)");
+                    .templateButton(labeled("experience_bottle", "Add"), "Add to the team's XP or level", "teams admin xp add $(team) $(amount) $(unit)")
+                    .templateButton(labeled("redstone", "Set"), "Set the team's XP or level", "teams admin xp set $(team) $(amount) $(unit)")
+                    .templateButton(labeled("spyglass", "Query"), "Returns the team's current value", "teams admin xp query $(team) $(unit)");
         }
         dialog.button("Refresh", "Update this page", "teams menu admin")
                 .exit("Back", "teams menu")

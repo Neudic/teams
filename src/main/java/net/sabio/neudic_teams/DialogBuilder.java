@@ -3,6 +3,7 @@ package net.sabio.neudic_teams;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
@@ -96,9 +97,13 @@ public final class DialogBuilder {
         return button(Component.literal(label), tooltip, command);
     }
 
-    public DialogBuilder templateButton(String label, String tooltip, String template) {
-        actions.add(buttonJson(Component.literal(label), tooltip, action("dynamic/run_command", "template", template)));
+    public DialogBuilder templateButton(Component label, String tooltip, String template) {
+        actions.add(buttonJson(label, tooltip, action("dynamic/run_command", "template", template)));
         return this;
+    }
+
+    public DialogBuilder templateButton(String label, String tooltip, String template) {
+        return templateButton(Component.literal(label), tooltip, template);
     }
 
     public DialogBuilder exit(String label, String command) {
@@ -144,6 +149,7 @@ public final class DialogBuilder {
     }
 
     private static JsonElement json(Component component) {
-        return ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).result().orElseThrow();
+        DataResult<JsonElement> encoded = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component);
+        return encoded.result().orElseGet(() -> new JsonPrimitive(component.getString()));
     }
 }
