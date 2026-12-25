@@ -117,7 +117,7 @@ public final class TeamCommands {
                 .then(Commands.literal("join")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                        TeamData.get(ctx.getSource().getServer()).names(), builder))
+                                        TeamInvites.teamNames(ctx.getSource().getPlayer()), builder))
                                 .executes(TeamCommands::join)))
                 .then(Commands.literal("leave")
                         .executes(ctx -> leave(ctx, null))
@@ -227,12 +227,16 @@ public final class TeamCommands {
         if (team == null) {
             return fail(source, "The team " + name + " does not exist.");
         }
+        if (!TeamInvites.has(player, team.name())) {
+            return fail(source, "You haven't been invited to " + team.name() + ".");
+        }
         if (team.isFull()) {
             int unlock = team.nextSlotLevel();
             return fail(source, team.name() + " is full (" + team.members().size() + "/" + team.memberCap() + ")." + (unlock > 0 ? " The next slot unlocks at Lvl " + unlock + "." : ""));
         }
 
         data.join(team, player);
+        TeamInvites.clear(player);
         refreshTabList(source.getServer());
         notifyTeam(source.getServer(), team, player, membershipMessage(team, self, "joined"));
         return succeed(source, "Joined team " + team.name() + ".");
