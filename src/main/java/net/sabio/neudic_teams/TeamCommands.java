@@ -59,6 +59,19 @@ public final class TeamCommands {
                 .then(Commands.literal("chat")
                         .then(Commands.argument("message", StringArgumentType.greedyString())
                                 .executes(TeamCommands::chat)))
+                .then(Commands.literal("invite")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(TeamCommands::invite)))
+                .then(Commands.literal("uninvite")
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(pendingNames(ctx.getSource()), builder))
+                                .executes(TeamCommands::uninvite)))
+                .then(Commands.literal("invites")
+                        .executes(TeamCommands::invites))
+                .then(Commands.literal("decline")
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(TeamInvites.teamNames(ctx.getSource().getPlayerOrException()), builder))
+                                .executes(TeamCommands::decline)))
                 .then(Commands.literal("admin")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("xp")
@@ -195,6 +208,7 @@ public final class TeamCommands {
         }
 
         data.create(name, player);
+        TeamInvites.clearTeam(name);
         TeamQuestData.get(source.getServer()).clear(name);
         return succeed(source, "Created team " + name + ".");
     }
@@ -560,6 +574,106 @@ public final class TeamCommands {
 
     private static int menu(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         return TeamDialogs.home(ctx.getSource());
+    }
+
+    private static List<String> pendingNames(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return List.of();
+        }
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        return team == null ? List.of() : TeamInvites.sent(team.name()).stream().map(TeamInvites.Invite::inviteeName).toList();
+    }
+
+    private static Component inviteButtons(String team) {
+        return Component.empty()
+                .append(Component.literal("[Accept]").withStyle(s -> s.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/teams join " + team))))
+                .append(" ")
+                .append(Component.literal("[Decline]").withStyle(s -> s.withColor(0xFF5555).withClickEvent(new ClickEvent.RunCommand("/teams decline " + team))));
+    }
+
+    private static int invite(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer self = source.getPlayerOrException();
+        ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+        MinecraftServer server = source.getServer();
+        TeamData data = TeamData.get(server);
+
+        Team team = data.teamOf(self.getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+        if (!team.owner().equals(self.getUUID())) {
+            return fail(source, "Only the team owner can send invites.");
+        }
+        if (target.getUUID().equals(self.getUUID())) {
+            return fail(source, "You can't invite yourself.");
+        }
+        if (data.teamOf(target.getUUID()).isPresent()) {
+            return fail(source, target.getName().getString() + " is already on a team.");
+        }
+        if (team.isFull()) {
+            return fail(source, team.name() + " is full (" + team.members().size() + "/" + team.memberCap() + ").");
+        }
+
+        TeamInvites.send(team.name(), self, target);
+        target.sendSystemMessage(framed(Component.empty()
+                .append(Component.literal(self.getName().getString()).withStyle(s -> s.withColor(0xFFFFFF)))
+                .append(Component.literal(" invited you to join ").withStyle(s -> s.withColor(0xD4D4D4)))
+                .append(Component.literal(team.name()).withStyle(s -> s.withColor(team.color()).withBold(true)))
+                .append(Component.literal(". ").withStyle(s -> s.withColor(0xD4D4D4)))
+                .append(inviteButtons(team.name()))));
+        notifyTeam(server, team, self.getUUID(), Component.literal(self.getName().getString() + " invited " + target.getName().getString() + ".").withStyle(s -> s.withColor(0xD4D4D4)));
+        return succeed(source, "Invited " + target.getName().getString() + " to " + team.name() + ". It expires in 5 minutes.");
+    }
+
+    private static int uninvite(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        UUID player = source.getPlayerOrException().getUUID();
+        String name = StringArgumentType.getString(ctx, "player");
+
+        Team team = TeamData.get(source.getServer()).teamOf(player).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+        if (!team.owner().equals(player)) {
+            return fail(source, "Only the team owner can cancel invites.");
+        }
+        if (!TeamInvites.revoke(team.name(), name)) {
+            return fail(source, "There's no pending invite for " + name + ".");
+        }
+        return succeed(source, "Cancelled the invite for " + name + ".");
+    }
+
+    private static int decline(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        UUID player = source.getPlayerOrException().getUUID();
+        String name = StringArgumentType.getString(ctx, "name");
+
+        if (!TeamInvites.has(player, name)) {
+            return fail(source, "You don't have an invite to " + name + ".");
+        }
+        TeamInvites.remove(player, name);
+        return succeed(source, "Declined the invite to " + name + ".");
+    }
+
+    private static int invites(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        List<TeamInvites.Invite> received = TeamInvites.received(source.getPlayerOrException().getUUID());
+        if (received.isEmpty()) {
+            return succeed(source, "You have no pending invites.");
+        }
+
+        MutableComponent message = Component.empty()
+                .append(Component.literal(">> ").withStyle(s -> s.withColor(0xD4D4D4)))
+                .append(Component.literal("Invites [" + received.size() + "]").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
+                .append(Component.literal(" <<").withStyle(s -> s.withColor(0xD4D4D4)));
+        for (TeamInvites.Invite invite : received) {
+            message.append(Component.literal("\n- " + invite.team() + " from " + invite.inviterName() + " ").withStyle(s -> s.withColor(0xD4D4D4)))
+                    .append(inviteButtons(invite.team()));
+        }
+        source.sendSuccess(() -> framed(message), false);
+        return 1;
     }
 
     private static int succeed(CommandSourceStack source, String message) {
