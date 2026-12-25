@@ -681,12 +681,12 @@ public final class TeamCommands {
     }
 
     private static int succeed(CommandSourceStack source, String message) {
-        source.sendSuccess(() -> framed(Component.literal(message)), false);
+        source.sendSuccess(() -> Component.literal(message), false);
         return 1;
     }
 
     static int fail(CommandSourceStack source, String message) {
-        source.sendFailure(framed(Component.literal(message)));
+        source.sendFailure(Component.literal(message));
         return 0;
     }
 }
