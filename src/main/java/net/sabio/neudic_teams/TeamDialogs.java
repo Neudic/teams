@@ -59,7 +59,7 @@ public final class TeamDialogs {
         if (team == null) {
             dialog.text(text("You're not on a team yet.", 0xFFFFFF));
             dialog.button(labeled("emerald", "Create Team"), "Start your own team", "teams menu create");
-            dialog.button(labeled("ender_pearl", "Join Team"), "Join an existing team", "teams menu join");
+            dialog.button(labeled("ender_pearl", !TeamInvites.received(player.getUUID()).isEmpty() ? "Invites (" + TeamInvites.received(player.getUUID()).size() + ")" : "Invites"), "Teams that invited you", "teams menu invites");
         } else {
             dialog.text(Component.empty()
                     .append(teamName(team))
@@ -74,6 +74,7 @@ public final class TeamDialogs {
             dialog.button(labeled("comparator", "Settings"), "Tag and friendly fire", "teams menu settings");
             dialog.button(labeled("iron_door", "Leave Team"), "Leave " + team.name(), "teams menu leave");
             if (team.owner().equals(player.getUUID())) {
+                dialog.button(labeled("lead", "Invite Player"), "Invite someone to your team", "teams menu invite");
                 dialog.button(labeled("barrier", "Disband Team"), "Delete the team for everyone", "teams menu disband");
             }
         }
@@ -172,21 +173,62 @@ public final class TeamDialogs {
         return 1;
     }
 
-    static int join(CommandSourceStack source) throws CommandSyntaxException {
+    static int invites(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        TeamData data = TeamData.get(source.getServer());
-        if (data.teamOf(player.getUUID()).isPresent()) {
+        if (TeamData.get(source.getServer()).teamOf(player.getUUID()).isPresent()) {
             return TeamCommands.fail(source, "Leave your team first.");
         }
 
-        List<Team> teams = data.all();
-        DialogBuilder dialog = DialogBuilder.create(title("Join a Team"))
-                .columns(1).buttonWidth(250)
-                .text(text(teams.isEmpty() ? "There are no teams to join." : "Pick a team to join", 0xD4D4D4));
-        for (Team team : teams) {
-            dialog.button(listLabel(team), team.isFull() ? "This team is full" : "Join " + team.name(), "teams join " + team.name());
+        List<TeamInvites.Invite> received = TeamInvites.received(player.getUUID());
+        DialogBuilder dialog = DialogBuilder.create(title("Invites"))
+                .text(text(received.isEmpty() ? "You have no pending invites." : "Teams that invited you to their roster.", 0xD4D4D4));
+        for (TeamInvites.Invite invite : received) {
+            dialog.button(Component.empty()
+                    .append(Icons.head(invite.inviter(), invite.inviterName())).append(" Join ")
+                    .append(Component.literal(invite.team()).withStyle(s -> s.withBold(true))),
+                    "Invited by " + invite.inviterName(), "teams join " + invite.team());
+            dialog.button(Component.literal("Decline").withStyle(s -> s.withColor(0xFF5555)), "Decline the invite to " + invite.team(), "teams decline " + invite.team());
         }
-        dialog.button("Refresh", "Update this list", "teams menu join")
+        dialog.button("Refresh", "Update this list", "teams menu invites")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int invite(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        TeamData data = TeamData.get(server);
+
+        Team team = data.teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+        if (!team.owner().equals(player.getUUID())) {
+            return TeamCommands.fail(source, "Only the team owner can send invites.");
+        }
+
+        List<ServerPlayer> candidates = server.getPlayerList().getPlayers().stream()
+                .filter(p -> data.teamOf(p.getUUID()).isEmpty())
+                .toList();
+
+        DialogBuilder dialog = DialogBuilder.create(title("Invite Players"))
+                .text(text(team.name() + " has " + team.members().size() + "/" + team.memberCap() + " members.", 0xD4D4D4));
+        if (candidates.isEmpty()) {
+            dialog.text(text("Nobody online is invitable.", 0xD4D4D4));
+        } else {
+            dialog.options("player", Component.literal("Player"), candidates.stream()
+                    .map(p -> new DialogBuilder.Option(p.getName().getString(), Component.literal(p.getName().getString()), false))
+                    .toList())
+                    .templateButton(labeled("emerald", "Send Invite"), "Invite the selected player", "teams invite $(player)");
+        }
+        for (TeamInvites.Invite pending : TeamInvites.sent(team.name())) {
+            dialog.button(Component.empty()
+                    .append(Icons.head(pending.invitee(), pending.inviteeName()))
+                    .append(" Cancel " + pending.inviteeName()),
+                    "Cancel the pending invite", "teams uninvite " + pending.inviteeName());
+        }
+        dialog.button("Refresh", "Update this page", "teams menu invite")
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
