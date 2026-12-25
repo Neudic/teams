@@ -37,9 +37,18 @@ public final class TeamDialogs {
     private static Component listLabel(Team team) {
         int cap = team.memberCap();
         return Component.empty()
+                .append(Icons.head(team.owner(), null)).append(" ")
                 .append(teamName(team))
                 .append(text("  Lv " + team.level() + "  -  ", 0xFFFFFF))
                 .append(text(team.members().size() + "/" + cap, team.isFull() ? 0xFF5555 : 0xFFFFFF));
+    }
+
+    private static MutableComponent rosterLine(TeamCommands.Entry e) {
+        return Component.empty()
+                .append("\n")
+                .append(Icons.head(e.uuid(), e.name())).append(" ")
+                .append(text("⬤ ", e.online() ? 0x55FF55 : 0x555555))
+                .append(text(e.name(), e.online() ? 0xFFFFFF : 0xD4D4D4));
     }
 
     static int home(CommandSourceStack source) throws CommandSyntaxException {
@@ -95,12 +104,12 @@ public final class TeamDialogs {
 
         MutableComponent roster = Component.empty()
                 .append(Component.literal("Owner").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
-                .append(TeamCommands.entryLine(owner))
+                .append(rosterLine(owner))
                 .append(Component.literal("\n\nMembers [" + members.size() + "/" + (team.memberCap() - 1) + "]")
                         .withStyle(s -> s.withColor(0xFFAA00).withBold(true)));
         if (members.isEmpty()) roster.append(text("\n- None", 0xFFFFFF));
         for (TeamCommands.Entry entry : members) {
-            roster.append(TeamCommands.entryLine(entry));
+            roster.append(rosterLine(entry));
         }
 
         String self = name == null ? "teams menu info" : "teams menu info " + name;
@@ -199,7 +208,7 @@ public final class TeamDialogs {
                     .filter(uuid -> !uuid.equals(player.getUUID()))
                     .map(uuid -> server.getPlayerList().getPlayer(uuid))
                     .filter(Objects::nonNull)
-                    .forEach(successor -> dialog.button(successor.getName().getString(), "Choose them as the new owner", "teams leave " + successor.getName().getString()));
+                    .forEach(successor -> dialog.button(Component.empty().append(Icons.head(successor.getUUID(), successor.getName().getString())).append(" ").append(Component.literal(successor.getName().getString())), "Choose them as the new owner", "teams leave " + successor.getName().getString()));
             dialog.button(labeled("iron_door", "Automatic"), "The longest-standing member becomes owner", "teams leave");
         } else {
             dialog.text(text(owner ? "You're the only member, so leaving will disband the team." : "Leave " + team.name() + "?", 0xD4D4D4));

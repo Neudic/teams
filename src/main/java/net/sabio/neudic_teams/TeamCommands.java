@@ -26,7 +26,7 @@ public final class TeamCommands {
             "black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold",
             "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"
     );
-    record Entry(String name, boolean online) {}
+    record Entry(String name, boolean online, UUID uuid) {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("teams")
@@ -295,7 +295,7 @@ public final class TeamCommands {
     }
 
     static Entry entry(MinecraftServer server, UUID uuid) {
-        return new Entry(nameOf(server, uuid), server.getPlayerList().getPlayer(uuid) != null);
+        return new Entry(nameOf(server, uuid), server.getPlayerList().getPlayer(uuid) != null, uuid);
     }
 
     static MutableComponent entryLine(Entry e) {
