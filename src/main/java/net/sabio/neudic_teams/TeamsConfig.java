@@ -17,12 +17,15 @@ public final class TeamsConfig {
 
     private static int initialMemberCap = 3;
     private static int maxMemberCap = 12;
+    private static int vaultFullLevel = 50;
 
     private static final class Data {
         @SerializedName("initial_member_cap")
         int initialMemberCap = 3;
         @SerializedName("max_member_cap")
         int maxMemberCap = 12;
+        @SerializedName("vault_full_level")
+        int vaultFullLevel = 50;
     }
 
     private TeamsConfig() {}
@@ -33,6 +36,10 @@ public final class TeamsConfig {
 
     public static int maxMemberCap() {
         return maxMemberCap;
+    }
+
+    public static int vaultFullLevel() {
+        return vaultFullLevel;
     }
 
     public static void load() {
@@ -51,6 +58,7 @@ public final class TeamsConfig {
 
         initialMemberCap = Math.max(1, data.initialMemberCap);
         maxMemberCap = Math.max(initialMemberCap, data.maxMemberCap);
+        vaultFullLevel = Math.max(2, data.vaultFullLevel);
         if (initialMemberCap != data.initialMemberCap || maxMemberCap != data.maxMemberCap) {
             NeudicTeams.LOGGER.warn("The custom config isn't valid!!!! (using Fixed values)");
         }
