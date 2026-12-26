@@ -10,7 +10,7 @@ public final class TeamVaultCurve {
         double progress = Math.min(1.0, (level - 1) / (double) (TeamsConfig.vaultFullLevel() - 1));
 
         int slots = 1 + (int) Math.floor(curveSlots * Math.pow(progress, 0.7)) + memberBonus;
-        return Math.min(27, Math.clamp(level, slots, 5));
+        return Math.min(27, Math.max(Math.min(level, 5), slots));
     }
 
     public static int levelForSlot(int slot) {
