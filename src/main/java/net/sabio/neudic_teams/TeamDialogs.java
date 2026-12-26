@@ -64,9 +64,11 @@ public final class TeamDialogs {
             dialog.text(Component.empty()
                     .append(teamName(team))
                     .append("\n").append(TeamCommands.xpBar(team))
-                    .append(text("\n\uD83D\uDC65 " + team.members().size() + "/" + team.memberCap(), 0xFFFFFF)));
+                    .append(text("\n\uD83D\uDC65 " + team.members().size() + "/" + team.memberCap(), 0xFFFFFF))
+                    .append(text("\nVault " + TeamVaultCurve.slotsAt(team.level()) + "/27 slots", 0xD4D4D4)));
             dialog.button(labeled("book", "Team Info"), "Members, level and slots", "teams menu info");
             dialog.button(labeled("writable_book", "Quests"), "Your team's active quests", "teams menu quests");
+            dialog.button(labeled("bundle", "Vault"), "Shared team storage", "teams vault");
         }
         dialog.button(labeled("paper", "Team List"), "Browse every team", "teams menu list");
         if (team != null) {
