@@ -59,6 +59,7 @@ public final class TeamQuests {
     private static void finish(MinecraftServer server, Team team, TeamQuestData store, int slot, TeamQuestData.ActiveQuest done, QuestTemplate template) {
         TeamData data = TeamData.get(server);
         int reward = done.rewardFor(template);
+        int levelBefore = team.level();
         data.find(team.name()).ifPresent(t -> data.setXp(t, Math.clamp((long) t.xp() + reward, 0, Integer.MAX_VALUE)));
 
         Team updated = data.find(team.name()).orElse(team);
@@ -66,6 +67,7 @@ public final class TeamQuests {
         TeamQuestData.ActiveQuest fresh = TeamQuestData.ActiveQuest.fresh(next, updated);
         store.set(team.name(), slot, fresh);
         broadcast(server, updated, completeMessage(template, done.targetFor(template), reward, next, fresh.targetFor(next), updated));
+        TeamLevelUps.announce(server, updated, levelBefore, updated.level());
     }
 
     private static void broadcast(MinecraftServer server, Team team, Component message) {

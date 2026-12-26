@@ -554,6 +554,7 @@ public final class TeamCommands {
         data.setXp(team, newXp);
 
         Team updated = data.find(name).orElseThrow();
+        TeamLevelUps.announce(source.getServer(), updated, team.level(), updated.level());
         return succeed(source, updated.name() + " is now level " + updated.level() + " with " + updated.xp() + " XP.");
     }
 

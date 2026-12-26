@@ -114,7 +114,9 @@ public class TeamData extends SavedData {
                 online++;
             }
             if (online == 0) continue;
-            teams.put(team.name().toLowerCase(Locale.ROOT), team.withXp(team.xp() + online * 10));
+            Team updated = team.withXp(team.xp() + online * 10);
+            teams.put(team.name().toLowerCase(Locale.ROOT), updated);
+            TeamLevelUps.announce(server, updated, team.level(), updated.level());
         }
         setDirty();
     }
