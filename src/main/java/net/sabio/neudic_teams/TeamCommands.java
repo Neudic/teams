@@ -61,6 +61,8 @@ public final class TeamCommands {
                 .then(Commands.literal("chat")
                         .then(Commands.argument("message", StringArgumentType.greedyString())
                                 .executes(TeamCommands::chat)))
+                .then(Commands.literal("vault")
+                        .executes(TeamCommands::vault))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(TeamCommands::invite)))
@@ -272,6 +274,7 @@ public final class TeamCommands {
 
         boolean wasOwner = team.owner().equals(player);
         data.leave(team, player, successorId);
+        int returned = data.find(team.name()).isEmpty() ? TeamVaultData.get(server).release(team, self) : 0;
         refreshTabList(server);
         notifyTeam(server, team, player, membershipMessage(team, self, "left"));
 
@@ -284,12 +287,13 @@ public final class TeamCommands {
             });
         }
 
-        return succeed(source, "Left team " + team.name() + ".");
+        return succeed(source, "Left team " + team.name() + "." + (returned > 0 ? " All vault items now belong to you." : ""));
     }
 
     private static int disband(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        UUID player = source.getPlayerOrException().getUUID();
+        ServerPlayer self = source.getPlayerOrException();
+        UUID player = self.getUUID();
         MinecraftServer server = source.getServer();
         TeamData data = TeamData.get(server);
 
@@ -301,6 +305,7 @@ public final class TeamCommands {
             return fail(source, "Only the team owner can disband the team.");
         }
 
+        TeamVaultData.get(server).release(team, self);
         data.disband(team);
         refreshTabList(server);
 
@@ -311,7 +316,7 @@ public final class TeamCommands {
                 member.sendSystemMessage(framed(Component.literal("Team " + team.name() + " was disbanded.")));
             }
         }
-        return succeed(source, "Disbanded team " + team.name() + ".");
+        return succeed(source, "Disbanded team " + team.name() + ". All vault items now belong to you.");
     }
 
     static Entry entry(MinecraftServer server, UUID uuid) {
@@ -679,6 +684,19 @@ public final class TeamCommands {
                     .append(inviteButtons(invite.team()));
         }
         source.sendSuccess(() -> framed(message), false);
+        return 1;
+    }
+
+    private static int vault(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+
+        TeamVaultData.get(source.getServer()).open(player, team);
         return 1;
     }
 
