@@ -6,7 +6,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 
 import java.util.UUID;
 
@@ -18,6 +17,7 @@ public final class TeamLevelUps {
 
         int vaultGain = TeamVaultCurve.slotsAt(to) - TeamVaultCurve.slotsAt(from);
         int memberGain = Team.memberCapAt(to) - Team.memberCapAt(from);
+        int reinforceGain = ReinforceCurve.capAt(to) - ReinforceCurve.capAt(from);
         if (vaultGain > 0) {
             TeamVaultData.get(server).vault(team);
         }
@@ -31,6 +31,9 @@ public final class TeamLevelUps {
         }
         if (memberGain > 0) {
             message.append(Component.literal("\n+" + memberGain + (memberGain == 1 ? " member slot" : " member slots") + " (" + Team.memberCapAt(to) + " max)").withStyle(s -> s.withColor(0x55FF55)));
+        }
+        if (reinforceGain > 0) {
+            message.append(Component.literal("\n+" + reinforceGain + (reinforceGain == 1 ? " reinforced container" : " reinforced containers") + " (" + ReinforceCurve.capAt(to) + " max)").withStyle(s -> s.withColor(0x55FF55)));
         }
         if (vaultGain > 0) {
             message.append(Component.literal("\nOpen it with /teams vault").withStyle(s -> s.withColor(0xD4D4D4)));
