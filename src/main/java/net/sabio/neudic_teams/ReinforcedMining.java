@@ -12,19 +12,24 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 public final class ReinforcedMining {
-    private static final Set<UUID> SLOWED = new HashSet<>();
+    private static final Map<UUID, Integer> SLOWED = new HashMap<>();
 
     private ReinforcedMining() {}
 
     public static void register() {
         AttackBlockCallback.EVENT.register((player, level, _, pos, _) -> {
-            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer && ReinforcedAccess.blocks(serverPlayer, level, pos)) {
-                slow(serverPlayer);
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+                if (ReinforcedAccess.blocks(serverPlayer, level, pos)) {
+                    slow(serverPlayer);
+                } else {
+                    release(serverPlayer);
+                }
             }
             return InteractionResult.PASS;
         });
@@ -32,19 +37,26 @@ public final class ReinforcedMining {
     }
 
     private static void tick(MinecraftServer server) {
-        if (SLOWED.isEmpty()) {
-            return;
-        }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (SLOWED.contains(player.getUUID()) && !lookingAtReinforced(player)) {
+            if (lookingAtReinforced(player)) {
+                slow(player);
+                continue;
+            }
+            Integer ticksLeft = SLOWED.get(player.getUUID());
+            if (ticksLeft == null) {
+                continue;
+            }
+            if (ticksLeft <= 1) {
                 release(player);
+            } else {
+                SLOWED.put(player.getUUID(), ticksLeft - 1);
             }
         }
-        SLOWED.removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
+        SLOWED.keySet().removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
     }
 
     private static boolean lookingAtReinforced(ServerPlayer player) {
-        HitResult hit = player.pick(player.blockInteractionRange(), 1.0F, false);
+        HitResult hit = player.pick(player.blockInteractionRange() + 1.5, 1.0F, false);
         return hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK && ReinforcedAccess.blocks(player, player.level(), block.getBlockPos());
     }
 
@@ -54,9 +66,12 @@ public final class ReinforcedMining {
             return;
         }
 
+        SLOWED.put(player.getUUID(), 10);
+        if (speed.hasModifier(Identifier.fromNamespaceAndPath(NeudicTeams.MOD_ID, "reinforced_mining"))) {
+            return;
+        }
         double factor = 7d/15 * 20 * TeamsConfig.reinforcedMiningSeconds();
         speed.addOrUpdateTransientModifier(new AttributeModifier(Identifier.fromNamespaceAndPath(NeudicTeams.MOD_ID, "reinforced_mining"), -(1.0 - 1.0 / factor), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        SLOWED.add(player.getUUID());
     }
 
     private static void release(ServerPlayer player) {
