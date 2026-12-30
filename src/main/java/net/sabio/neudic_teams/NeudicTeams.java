@@ -23,14 +23,16 @@ public class NeudicTeams implements ModInitializer {
 		TeamsConfig.load();
 		ReinforcedLabels.register();
 		ReinforcedAccess.register();
+		ReinforcedMining.register();
 		FriendlyFire.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> TeamCommands.register(dispatcher));
 		ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> TeamNametags.update(listener.getPlayer()));
 		ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((_, killer, killed, _) -> {
 			if (killer instanceof ServerPlayer player) TeamQuests.onKill(player, killed);
 		});
-		PlayerBlockBreakEvents.AFTER.register((_, player, _, state, _) -> {
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, _) -> {
 			if (player instanceof ServerPlayer serverPlayer) TeamQuests.onBreak(serverPlayer, state);
+			Reinforcements.onBlockBroken(level, pos);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (server.getTickCount() % 12000 == 0) TeamData.get(server).awardPlaytime(server);
