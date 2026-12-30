@@ -22,6 +22,7 @@ public class NeudicTeams implements ModInitializer {
 	public void onInitialize() {
 		TeamsConfig.load();
 		ReinforcedLabels.register();
+		ReinforcedAccess.register();
 		FriendlyFire.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> TeamCommands.register(dispatcher));
 		ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> TeamNametags.update(listener.getPlayer()));
