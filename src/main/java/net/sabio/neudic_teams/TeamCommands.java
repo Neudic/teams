@@ -63,6 +63,10 @@ public final class TeamCommands {
                                 .executes(TeamCommands::chat)))
                 .then(Commands.literal("vault")
                         .executes(TeamCommands::vault))
+                .then(Commands.literal("reinforce")
+                        .executes(TeamCommands::reinforce))
+                .then(Commands.literal("unreinforce")
+                        .executes(TeamCommands::unreinforce))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(TeamCommands::invite)))
@@ -275,6 +279,9 @@ public final class TeamCommands {
         boolean wasOwner = team.owner().equals(player);
         data.leave(team, player, successorId);
         int returned = data.find(team.name()).isEmpty() ? TeamVaultData.get(server).release(team, self) : 0;
+        if (data.find(team.name()).isEmpty()) {
+            Reinforcements.clearTeam(server, team.name());
+        }
         refreshTabList(server);
         notifyTeam(server, team, player, membershipMessage(team, self, "left"));
 
@@ -306,6 +313,7 @@ public final class TeamCommands {
         }
 
         TeamVaultData.get(server).release(team, self);
+        Reinforcements.clearTeam(server, team.name());
         data.disband(team);
         refreshTabList(server);
 
@@ -699,6 +707,32 @@ public final class TeamCommands {
 
         TeamVaultData.get(source.getServer()).open(player, team);
         return 1;
+    }
+
+    private static int reinforce(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+
+        Reinforcements.Result result = Reinforcements.reinforce(player, team);
+        return result.ok() ? succeed(source, result.message()) : fail(source, result.message());
+    }
+
+    private static int unreinforce(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+
+        Reinforcements.Result result = Reinforcements.unreinforce(player, team);
+        return result.ok() ? succeed(source, result.message()) : fail(source, result.message());
     }
 
     private static int succeed(CommandSourceStack source, String message) {
