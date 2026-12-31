@@ -23,6 +23,8 @@ public final class DialogBuilder {
     private final JsonArray body = new JsonArray();
     private final JsonArray inputs = new JsonArray();
     private final JsonArray actions = new JsonArray();
+    private final JsonArray plainBody = new JsonArray();
+    private boolean hasItemRows;
     private int buttonWidth = 150;
 
     private DialogBuilder(Component title) {
@@ -49,12 +51,40 @@ public final class DialogBuilder {
     }
 
     public DialogBuilder text(Component contents) {
+        JsonObject message = plainMessage(contents);
+        body.add(message);
+        plainBody.add(message);
+        return this;
+    }
+
+    public DialogBuilder itemRow(String itemId, Component description) {
+        JsonObject stack = new JsonObject();
+        stack.addProperty("id", itemId);
+        stack.addProperty("count", 1);
+
+        JsonObject text = new JsonObject();
+        text.add("contents", json(description));
+        text.addProperty("width", 220);
+
+        JsonObject item = new JsonObject();
+        item.addProperty("type", "item");
+        item.add("item", stack);
+        item.add("description", text);
+        item.addProperty("show_decorations", false);
+        item.addProperty("show_tooltip", false);
+
+        body.add(item);
+        plainBody.add(plainMessage(description));
+        hasItemRows = true;
+        return this;
+    }
+
+    private static JsonObject plainMessage(Component contents) {
         JsonObject message = new JsonObject();
         message.addProperty("type", "plain_message");
         message.add("contents", json(contents));
         message.addProperty("width", 280);
-        body.add(message);
-        return this;
+        return message;
     }
 
     public DialogBuilder textInput(String key, Component label, int maxLength, String initial) {
@@ -116,16 +146,26 @@ public final class DialogBuilder {
         if (!inputs.isEmpty()) {
             root.add("inputs", inputs);
         }
-        root.add("body", body);
         root.add("actions", actions);
 
-        DataResult<Dialog> parsed = Dialog.DIRECT_CODEC.parse(JsonOps.INSTANCE, root);
-        Dialog dialog = parsed.result().orElse(null);
+        Dialog dialog = parse(body);
+        if (dialog == null & hasItemRows) {
+            dialog = parse(plainBody);
+        }
         if (dialog == null) {
-            NeudicTeams.LOGGER.error("Couldn't build dialog! Create an issue at github.com/Neudic/teams/issues.");
             return;
         }
         player.connection.send(new ClientboundShowDialogPacket(Holder.direct(dialog)));
+    }
+
+    private Dialog parse(JsonArray bodyElements) {
+        root.add("body", bodyElements);
+        DataResult<Dialog> parsed = Dialog.DIRECT_CODEC.parse(JsonOps.INSTANCE, root);
+        Dialog dialog = parsed.result().orElse(null);
+        if (dialog == null) {
+            NeudicTeams.LOGGER.error("Couldn't build dialog!!!");
+        }
+        return dialog;
     }
 
     private static JsonObject action(String type, String field, String value) {

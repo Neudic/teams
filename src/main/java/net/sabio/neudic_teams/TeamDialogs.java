@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 public final class TeamDialogs {
     private TeamDialogs() {}
@@ -69,6 +70,7 @@ public final class TeamDialogs {
             dialog.button(labeled("book", "Team Info"), "Members, level and slots", "teams menu info");
             dialog.button(labeled("writable_book", "Quests"), "Your team's active quests", "teams menu quests");
             dialog.button(labeled("bundle", "Vault"), "Shared team storage", "teams vault");
+            dialog.button(labeled("iron_block", "Reinforced"), "Manage your team's reinforced containers", "teams menu reinforced");
         }
         dialog.button(labeled("paper", "Team List"), "Browse every team", "teams menu list");
         if (team != null) {
@@ -359,5 +361,91 @@ public final class TeamDialogs {
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
+    }
+
+    private static String dimensionName(String id) {
+        return switch (id) {
+            case "minecraft:overworld" -> "Overworld";
+            case "minecraft:the_nether" -> "Nether";
+            case "minecraft:the_end" -> "The End";
+            default -> id;
+        };
+    }
+
+    static int reinforced(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        Team team = TeamData.get(server).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        List<ReinforcedData.Reinforced> entries = ReinforcedData.get(server).forTeam(team.name());
+        int cap = ReinforceCurve.capAt(team.level());
+
+        DialogBuilder dialog = DialogBuilder.create(title("Reinforced (" + entries.size() + "/" + cap + ")"))
+                .text(text("Blocks other teams from opening these, and makes them take an extremely long time to break. Your team is immune to these effects.", 0xD4D4D4));
+        if (entries.isEmpty()) {
+            dialog.text(text("Your team doesn't have any reinforced containers yet.", 0xD4D4D4));
+        }
+
+        int index = 1;
+        for (ReinforcedData.Reinforced entry : entries) {
+            String where = "x " + entry.pos().getX() + ", y " + entry.pos().getY() + ", z " + entry.pos().getZ() + " - " + dimensionName(entry.dimension());
+            if (entry.dimension().equals(ReinforcedData.dimensionOf(player.level()))) {
+                where += " - " + Math.round(Math.sqrt(player.blockPosition().distSqr(entry.pos()))) + " m";
+            }
+            dialog.itemRow(entry.item(), Component.empty()
+                    .append(text(index++ + ". ", 0xD4D4D4))
+                    .append(Component.literal(entry.type()).withStyle(s -> s.withColor(0xFFFFFF).withBold(true)))
+                    .append(text("\n" + where, 0xD4D4D4)));
+        }
+
+        index = 1;
+        for (ReinforcedData.Reinforced entry : entries) {
+            dialog.button(Component.literal("Remove #" + index++).withStyle(s -> s.withColor(0xFF5555)), "Stop reinforcing this " + entry.type(), "teams menu unreinforce " + entry.uuid());
+        }
+        dialog.button(labeled("iron_block", "Reinforce"), "Reinforce the container you're currently looking at", "teams menu reinforce")
+                .button("Refresh", "Update this page", "teams menu reinforced")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int reinforceTarget(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        Reinforcements.Result result = Reinforcements.reinforce(player, team);
+        if (result.ok()) {
+            TeamCommands.succeed(source, result.message());
+        } else {
+            TeamCommands.fail(source, result.message());
+        }
+        return reinforced(source);
+    }
+
+    static int unreinforce(CommandSourceStack source, String id) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Team team = TeamData.get(source.getServer()).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        Reinforcements.Result result;
+        try {
+            result = Reinforcements.remove(source.getServer(), team, UUID.fromString(id));
+        } catch (IllegalArgumentException e) {
+            return TeamCommands.fail(source, "This isn't a valid container.");
+        }
+        if (result.ok()) {
+            TeamCommands.succeed(source, result.message());
+        } else {
+            TeamCommands.fail(source, result.message());
+        }
+        return reinforced(source);
     }
 }

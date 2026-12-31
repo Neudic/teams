@@ -187,7 +187,7 @@ public final class ReinforcedLabels {
         }
 
         return Component.empty()
-                .append(Icons.item("iron_chestplate")).append(" ")
+                .append(Icons.item("iron_block")).append(" ")
                 .append(Component.literal("Reinforced").withStyle(s -> s.withColor(0xFFAA00).withBold(true)))
                 .append("\n").append(owner);
     }

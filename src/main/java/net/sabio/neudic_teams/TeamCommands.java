@@ -41,6 +41,13 @@ public final class TeamCommands {
                                 .executes(ctx -> TeamDialogs.list(ctx.getSource())))
                         .then(Commands.literal("quests")
                                 .executes(ctx -> TeamDialogs.quests(ctx.getSource())))
+                        .then(Commands.literal("reinforced")
+                                .executes(ctx -> TeamDialogs.reinforced(ctx.getSource())))
+                        .then(Commands.literal("reinforce")
+                                .executes(ctx -> TeamDialogs.reinforceTarget(ctx.getSource())))
+                        .then(Commands.literal("unreinforce")
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .executes(ctx -> TeamDialogs.unreinforce(ctx.getSource(), StringArgumentType.getString(ctx, "id"))))
                         .then(Commands.literal("create")
                                 .executes(ctx -> TeamDialogs.create(ctx.getSource())))
                         .then(Commands.literal("invites")
@@ -154,7 +161,7 @@ public final class TeamCommands {
                                                 .suggests((_, builder) -> SharedSuggestionProvider.suggest(COLORS, builder))
                                                 .executes(ctx -> tag(ctx,
                                                         StringArgumentType.getString(ctx, "tag"),
-                                                        StringArgumentType.getString(ctx, "color"))))))));
+                                                        StringArgumentType.getString(ctx, "color")))))))));
         }
 
     private static int tag(CommandContext<CommandSourceStack> ctx, String newTag, String colorName) throws CommandSyntaxException {
@@ -735,7 +742,7 @@ public final class TeamCommands {
         return result.ok() ? succeed(source, result.message()) : fail(source, result.message());
     }
 
-    private static int succeed(CommandSourceStack source, String message) {
+    static int succeed(CommandSourceStack source, String message) {
         source.sendSuccess(() -> Component.literal(message), false);
         return 1;
     }
