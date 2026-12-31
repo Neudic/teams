@@ -28,11 +28,19 @@ public final class Icons {
     }
 
     public static Component item(String sprite) {
+        return atlas("minecraft:items", "minecraft:item/" + sprite);
+    }
+
+    public static Component block(String sprite) {
+        return atlas("minecraft:blocks", "minecraft:block/" + sprite);
+    }
+
+    private static Component atlas(String atlas, String sprite) {
         JsonObject json = new JsonObject();
         json.addProperty("type", "object");
         json.addProperty("object", "atlas");
-        json.addProperty("atlas", "minecraft:items");
-        json.addProperty("sprite", "minecraft:item/" + sprite);
+        json.addProperty("atlas", atlas);
+        json.addProperty("sprite", sprite);
         return parse(json);
     }
 

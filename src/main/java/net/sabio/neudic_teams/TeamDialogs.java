@@ -29,6 +29,10 @@ public final class TeamDialogs {
         return Component.empty().append(Icons.item(sprite)).append(" ").append(Component.literal(text));
     }
 
+    private static Component labeledBlock(String sprite, String text) {
+        return Component.empty().append(Icons.block(sprite)).append(" ").append(Component.literal(text));
+    }
+
     private static MutableComponent teamName(Team team) {
         MutableComponent name = Component.empty();
         team.tagComponent().ifPresent(tag -> name.append(tag).append(" "));
@@ -70,7 +74,7 @@ public final class TeamDialogs {
             dialog.button(labeled("book", "Team Info"), "Members, level and slots", "teams menu info");
             dialog.button(labeled("writable_book", "Quests"), "Your team's active quests", "teams menu quests");
             dialog.button(labeled("bundle", "Vault"), "Shared team storage", "teams vault");
-            dialog.button(labeled("iron_block", "Reinforced"), "Manage your team's reinforced containers", "teams menu reinforced");
+            dialog.button(labeledBlock("iron_block", "Reinforced"), "Manage your team's reinforced containers", "teams menu reinforced");
         }
         dialog.button(labeled("paper", "Team List"), "Browse every team", "teams menu list");
         if (team != null) {
@@ -405,7 +409,7 @@ public final class TeamDialogs {
         for (ReinforcedData.Reinforced entry : entries) {
             dialog.button(Component.literal("Remove #" + index++).withStyle(s -> s.withColor(0xFF5555)), "Stop reinforcing this " + entry.type(), "teams menu unreinforce " + entry.uuid());
         }
-        dialog.button(labeled("iron_block", "Reinforce"), "Reinforce the container you're currently looking at", "teams menu reinforce")
+        dialog.button(labeledBlock("iron_block", "Reinforce"), "Reinforce the container you're currently looking at", "teams menu reinforce")
                 .button("Refresh", "Update this page", "teams menu reinforced")
                 .exit("Back", "teams menu")
                 .send(player);
