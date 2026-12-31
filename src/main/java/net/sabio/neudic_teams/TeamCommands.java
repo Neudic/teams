@@ -47,7 +47,7 @@ public final class TeamCommands {
                                 .executes(ctx -> TeamDialogs.reinforceTarget(ctx.getSource())))
                         .then(Commands.literal("unreinforce")
                                 .then(Commands.argument("id", StringArgumentType.word())
-                                        .executes(ctx -> TeamDialogs.unreinforce(ctx.getSource(), StringArgumentType.getString(ctx, "id"))))
+                                        .executes(ctx -> TeamDialogs.unreinforce(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
                         .then(Commands.literal("create")
                                 .executes(ctx -> TeamDialogs.create(ctx.getSource())))
                         .then(Commands.literal("invites")
@@ -161,7 +161,7 @@ public final class TeamCommands {
                                                 .suggests((_, builder) -> SharedSuggestionProvider.suggest(COLORS, builder))
                                                 .executes(ctx -> tag(ctx,
                                                         StringArgumentType.getString(ctx, "tag"),
-                                                        StringArgumentType.getString(ctx, "color")))))))));
+                                                        StringArgumentType.getString(ctx, "color"))))))));
         }
 
     private static int tag(CommandContext<CommandSourceStack> ctx, String newTag, String colorName) throws CommandSyntaxException {
