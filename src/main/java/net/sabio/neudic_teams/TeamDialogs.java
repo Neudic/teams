@@ -78,6 +78,7 @@ public final class TeamDialogs {
         }
         dialog.button(labeled("paper", "Team List"), "Browse every team", "teams menu list");
         if (team != null) {
+            dialog.button(labeled("compass_00", "Teammates"), "Find your teammates", "teams menu teammates");
             dialog.button(labeled("feather", "Team Chat"), "Message your teammates", "teams menu chat");
             dialog.button(labeled("comparator", "Settings"), "Tag and friendly fire", "teams menu settings");
             dialog.button(labeled("iron_door", "Leave Team"), "Leave " + team.name(), "teams menu leave");
@@ -298,6 +299,38 @@ public final class TeamDialogs {
                 .text(text("Only your teammates will see this message.", 0xD4D4D4))
                 .textInput("message", Component.literal("Message"), 256, "")
                 .templateButton(labeled("arrow", "Send"), "Send to your team", "teams chat $(message)")
+                .exit("Back", "teams menu")
+                .send(player);
+        return 1;
+    }
+
+    static int teammates(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        Team team = TeamData.get(server).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return TeamCommands.fail(source, "You aren't on a team.");
+        }
+
+        List<TeamCommands.Entry> mates = team.members().stream() // oi mate
+                .filter(uuid -> !uuid.equals(player.getUUID()))
+                .map(uuid -> TeamCommands.entry(server, uuid))
+                .sorted(Comparator.comparing(TeamCommands.Entry::online).reversed().thenComparing(TeamCommands.Entry::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        DialogBuilder dialog = DialogBuilder.create(title("Teammates"));
+        if (mates.isEmpty()) {
+            dialog.text(text("You don't have any teammates.", 0xD4D4D4));
+        }
+        for (TeamCommands.Entry mate : mates) {
+            ServerPlayer online = server.getPlayerList().getPlayer(mate.uuid());
+            String where = online == null ? "offline" : TeammateLocator.describe(player, online);
+            dialog.text(Component.empty()
+                    .append(Icons.head(mate.uuid(), mate.name())).append(" ")
+                    .append(text(mate.name(), online == null ? 0x777777 : 0xFFFFFF))
+                    .append(text(" (" + where + ")", 0xD4D4D4)));
+        }
+        dialog.button("Refresh", "Update this page", "teams menu teammates")
                 .exit("Back", "teams menu")
                 .send(player);
         return 1;
