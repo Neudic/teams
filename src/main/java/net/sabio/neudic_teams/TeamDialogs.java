@@ -3,6 +3,7 @@ package net.sabio.neudic_teams;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
@@ -325,10 +326,14 @@ public final class TeamDialogs {
         for (TeamCommands.Entry mate : mates) {
             ServerPlayer online = server.getPlayerList().getPlayer(mate.uuid());
             String where = online == null ? "offline" : TeammateLocator.describe(player, online);
-            dialog.text(Component.empty()
+            MutableComponent row = Component.empty()
                     .append(Icons.head(mate.uuid(), mate.name())).append(" ")
                     .append(text(mate.name(), online == null ? 0x777777 : 0xFFFFFF))
-                    .append(text(" (" + where + ")", 0xD4D4D4)));
+                    .append(text(" (" + where + ")", 0xD4D4D4));
+            if (online != null) {
+                row.append("\n").append(text("[ Compass ]", 0x55FF55).withStyle(s -> s.withClickEvent(new ClickEvent.RunCommand("/teams compass " + mate.name()))));
+            }
+            dialog.text(row);
         }
         dialog.button("Refresh", "Update this page", "teams menu teammates")
                 .exit("Back", "teams menu")

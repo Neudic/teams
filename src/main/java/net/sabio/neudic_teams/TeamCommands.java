@@ -72,6 +72,10 @@ public final class TeamCommands {
                                 .executes(TeamCommands::chat)))
                 .then(Commands.literal("teammates")
                         .executes(ctx -> TeamDialogs.teammates(ctx.getSource())))
+                .then(Commands.literal("compass")
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(teammateNames(ctx.getSource()), builder))
+                                .executes(TeamCommands::compass)))
                 .then(Commands.literal("vault")
                         .executes(TeamCommands::vault))
                 .then(Commands.literal("reinforce")
@@ -705,6 +709,42 @@ public final class TeamCommands {
         }
         source.sendSuccess(() -> framed(message), false);
         return 1;
+    }
+
+    private static List<String> teammateNames(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return List.of();
+        }
+        MinecraftServer server = source.getServer();
+        Team team = TeamData.get(server).teamOf(player.getUUID()).orElse(null);
+        return team == null ? List.of() : team.members().stream()
+                .filter(uuid -> !uuid.equals(player.getUUID()))
+                .map(uuid -> nameOf(server, uuid))
+                .toList();
+    }
+
+    private static int compass(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        String name = StringArgumentType.getString(ctx, "player");
+
+        Team team = TeamData.get(server).teamOf(player.getUUID()).orElse(null);
+        if (team == null) {
+            return fail(source, "You aren't on a team.");
+        }
+        UUID target = team.members().stream()
+                .filter(uuid -> !uuid.equals(player.getUUID()) && nameOf(server, uuid).equalsIgnoreCase(name))
+                .findFirst()
+                .orElse(null);
+        if (target == null) {
+            return fail(source, name + " isn't your teammate.");
+        }
+        if (!TeammateLocator.give(player, target, nameOf(server, target))) {
+            return fail(source, "Your inventory is full.");
+        }
+        return succeed(source, "The compass for " + nameOf(server, target) + " is in your inventory.");
     }
 
     private static int vault(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

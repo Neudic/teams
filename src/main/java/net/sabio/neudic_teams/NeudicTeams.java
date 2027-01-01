@@ -25,6 +25,7 @@ public class NeudicTeams implements ModInitializer {
 		ReinforcedAccess.register();
 		ReinforcedMining.register();
 		FriendlyFire.register();
+		TeammateLocator.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> TeamCommands.register(dispatcher));
 		ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> TeamNametags.update(listener.getPlayer()));
 		ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((_, killer, killed, _) -> {
