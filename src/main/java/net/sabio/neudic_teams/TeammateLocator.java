@@ -6,6 +6,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,7 +28,10 @@ public final class TeammateLocator {
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 10 == 0) {
-                server.getPlayerList().getPlayers().forEach(player -> update(server, player));
+                server.getPlayerList().getPlayers().forEach(player -> {
+                    update(server, player);
+                    showDistance(server, player);
+                });
             }
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
@@ -65,6 +69,19 @@ public final class TeammateLocator {
         }
         String id = data.copyTag().getStringOr("neudic_teams:locator_target", "");
         return id.isEmpty() ? null : UUID.fromString(id);
+    }
+
+    private static void showDistance(MinecraftServer server, ServerPlayer holder) {
+        UUID uuid = targetOf(holder.getMainHandItem());
+        if (uuid == null) {
+            uuid = targetOf(holder.getOffhandItem());
+        }
+        if (uuid == null) { // if the holder doesn't have uuid (how?) or by some chance cant get the main hand or offhand item (what?)
+            return;
+        }
+        ServerPlayer target = server.getPlayerList().getPlayer(uuid);
+        String message = target == null ? "Teammate is offline" : target.getName().getString() + ": " + describe(holder, target);
+        holder.connection.send(new ClientboundSetActionBarTextPacket(Component.literal(message)));
     }
 
     private static LodestoneTracker tracker(ServerPlayer target) {
