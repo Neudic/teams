@@ -331,7 +331,7 @@ public final class TeamDialogs {
                     .append(text(mate.name(), online == null ? 0x777777 : 0xFFFFFF))
                     .append(text(" (" + where + ")", 0xD4D4D4));
             if (online != null) {
-                row.append("\n").append(text("[ Compass ]", 0x55FF55).withStyle(s -> s.withClickEvent(new ClickEvent.RunCommand("/teams compass " + mate.name()))));
+                row.append("\n").append(text("[ Compass ]", 0x55FF55).withStyle(s -> s.withClickEvent(TeamActions.click("teams compass " + mate.name()))));
             }
             dialog.text(row);
         }

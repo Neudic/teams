@@ -10,6 +10,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.dialog.Dialog;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -119,7 +120,7 @@ public final class DialogBuilder {
     }
 
     public DialogBuilder button(Component label, String tooltip, String command) {
-        actions.add(buttonJson(label, tooltip, action("run_command", "command", command)));
+        actions.add(buttonJson(label, tooltip, customAction("custom", "payload", "command", command)));
         return this;
     }
 
@@ -128,7 +129,7 @@ public final class DialogBuilder {
     }
 
     public DialogBuilder templateButton(Component label, String tooltip, String template) {
-        actions.add(buttonJson(label, tooltip, action("dynamic/run_command", "template", template)));
+        actions.add(buttonJson(label, tooltip, customAction("dynamic/custom", "additions", "command", template)));
         return this;
     }
 
@@ -137,7 +138,7 @@ public final class DialogBuilder {
     }
 
     public DialogBuilder exit(String label, String command) {
-        JsonObject action = command == null ? null : action("run_command", "command", command);
+        JsonObject action = command == null ? null : customAction("custom", "payload", "command", command);
         root.add("exit_action", buttonJson(Component.literal(label), null, action));
         return this;
     }
@@ -168,10 +169,13 @@ public final class DialogBuilder {
         return dialog;
     }
 
-    private static JsonObject action(String type, String field, String value) {
+    private static JsonObject customAction(String type, String field, String key, String value) {
+        JsonObject data = new JsonObject();
+        data.addProperty(key, value);
         JsonObject action = new JsonObject();
         action.addProperty("type", type);
-        action.addProperty(field, value);
+        action.addProperty("id", Identifier.fromNamespaceAndPath(NeudicTeams.MOD_ID, "command").toString());
+        action.add(field, data);
         return action;
     }
 

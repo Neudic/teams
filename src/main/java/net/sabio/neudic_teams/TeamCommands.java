@@ -371,7 +371,7 @@ public final class TeamCommands {
         if (name == null) {
             team = data.teamOf(source.getPlayerOrException().getUUID()).orElse(null);
             if (team == null) {
-                return fail(source, "You aren't currently on a team. Use /teams info <name> to look up an existing team.");
+                return fail(source, "You aren't currently on a team.");
             }
         } else {
             team = data.find(name).orElse(null);
@@ -463,7 +463,7 @@ public final class TeamCommands {
         List<Team> teams = TeamData.get(server).all();
 
         if (teams.isEmpty()) {
-            return succeed(source, "There are no teams yet. Create one with /teams create.");
+            return succeed(source, "There are no teams yet.");
         }
 
         MutableComponent message = Component.empty()
@@ -479,7 +479,7 @@ public final class TeamCommands {
             team.tagComponent().ifPresent(tag -> message.append(tag).append(" "));
             message.append(Component.literal(team.name())
                             .withStyle(s -> s.withColor(team.color())
-                                    .withClickEvent(new ClickEvent.RunCommand("/teams info " + team.name()))))
+                                    .withClickEvent(TeamActions.click("teams info " + team.name()))))
                     .append(Component.literal(" [" + total + "/" + team.memberCap() + "]"))
                     .append(Component.literal(" Lv " + team.level() + " (" + team.xp() + " XP)").withStyle(s -> s.withColor(0xD4D4D4)));
         }
@@ -622,9 +622,9 @@ public final class TeamCommands {
 
     private static Component inviteButtons(String team) {
         return Component.empty()
-                .append(Component.literal("[Accept]").withStyle(s -> s.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/teams join " + team))))
+                .append(Component.literal("[Accept]").withStyle(s -> s.withColor(0x55FF55).withClickEvent(TeamActions.click("teams join " + team))))
                 .append(" ")
-                .append(Component.literal("[Decline]").withStyle(s -> s.withColor(0xFF5555).withClickEvent(new ClickEvent.RunCommand("/teams decline " + team))));
+                .append(Component.literal("[Decline]").withStyle(s -> s.withColor(0xFF5555).withClickEvent(TeamActions.click("teams decline " + team))));
     }
 
     private static int invite(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
