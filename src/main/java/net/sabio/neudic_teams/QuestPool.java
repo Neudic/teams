@@ -30,6 +30,10 @@ public final class QuestPool {
         return BY_ID.get(id);
     }
 
+    public static boolean isGatherable(BlockState state) {
+        return ALL.stream().anyMatch(t -> t.onBreak() != null && t.onBreak().test(state));
+    }
+
     public static QuestTemplate roll(QuestCategory category, String avoidId, double bump) {
         QuestDifficulty rolled = rollDifficulty();
         QuestDifficulty difficulty = rolled != QuestDifficulty.EXTREME && ThreadLocalRandom.current().nextDouble() < bump

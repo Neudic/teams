@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +33,10 @@ public class NeudicTeams implements ModInitializer {
 			if (killer instanceof ServerPlayer player) TeamQuests.onKill(player, killed);
 		});
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, _) -> {
-			if (player instanceof ServerPlayer serverPlayer) TeamQuests.onBreak(serverPlayer, state);
+			// how did this bs code even compile?
+			if (!(level instanceof ServerLevel serverLevel && PlacedBlocks.get(serverLevel).remove(serverLevel, pos)) && player instanceof ServerPlayer serverPlayer) {
+				TeamQuests.onBreak(serverPlayer, state);
+			}
 			Reinforcements.onBlockBroken(level, pos);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
